@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mileage-log-v5-report-dashboard';
+const CACHE_NAME = 'mileage-log-v6-vehicles-holiday';
 const ASSETS = [
   './mileage_log.html',
   './manifest.json',

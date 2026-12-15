@@ -432,12 +432,25 @@
           <div class="field num"><label>Business miles</label><input type="number" step="0.1" min="0" id="m_biz" placeholder="0.0"></div>
           <div class="field num"><label>Personal miles</label><input type="number" step="0.1" min="0" id="m_pers" placeholder="0.0"></div>
         </div>
+        <div class="field" id="m_vehicle_wrap" style="display:none;"><label>Vehicle</label><select id="m_vehicle"></select></div>
         <div class="field"><label>Notes (optional)</label><input type="text" id="m_notes" placeholder="Optional"></div>
         <div class="btn-row">
           <button class="btn btn-primary" id="m_submit_btn" onclick="saveMileage()">Add entry</button>
           <button class="btn btn-ghost" id="m_cancel_btn" onclick="cancelMileageEdit()" style="display:none; flex:0 0 90px;">Cancel</button>
         </div>
       </div>
+
+      <details class="card" style="margin-top:14px;">
+        <summary style="cursor:pointer; font-weight:600;">Bulk holiday / time off</summary>
+        <div class="row2" style="margin-top:10px;">
+          <div class="field"><label>From</label><input type="date" id="h_from"></div>
+          <div class="field"><label>To</label><input type="date" id="h_to"></div>
+        </div>
+        <div class="field"><label>Reason</label><input type="text" id="h_note" value="Holiday"></div>
+        <label style="display:flex; gap:8px; align-items:center; font-size:13.5px; margin-bottom:10px;"><input type="checkbox" id="h_skipwe" checked> Skip weekends</label>
+        <button class="btn btn-primary" onclick="saveHolidayPeriod()">Add holiday days</button>
+        <div style="font-size:12px; color:var(--slate); margin-top:6px;">Adds a 0-mile entry for each day. Days that already have an entry are left alone. Each day is filed under its own month.</div>
+      </details>
 
       <div class="section-title">This month <span id="mileageCount" style="color:var(--slate); font-weight:400;"></span></div>
       <div id="mileageList"></div>
@@ -572,6 +585,11 @@
         </select>
       </div>
     </div>
+    <div class="field"><label>Additional vehicles</label>
+      <div id="extraVehicleList"></div>
+      <button type="button" class="btn btn-ghost" style="width:auto; padding:8px 14px; font-size:13px;" onclick="addExtraVehicleRow()">+ Add another vehicle</button>
+      <div style="font-size:12px; color:var(--slate); margin-top:5px;">The details above are your main vehicle. Extra vehicles appear as a choice on each mileage entry. The odometer stays a single reading.</div>
+    </div>
     <div class="row2">
       <div class="field num"><label>Odometer - start of month</label>
         <div style="display:flex; gap:8px;">
@@ -581,7 +599,7 @@
         <div style="font-size:12px; color:var(--slate); margin-top:5px;">Carries over automatically from last month's end reading. Unlock with your PIN only if it needs correcting.</div>
       </div>
     </div>
-    <div class="field" style="margin-top:-4px;"><span style="font-size:11px; color:var(--slate);">End of month is calculated automatically: start + total mileage logged.</span></div>
+    <div class="field" style="margin-top:-4px;"><span style="font-size:11px; color:var(--slate);">End of month is calculated automatically: start + mileage logged on your main vehicle (other vehicles are left out).</span></div>
     <button class="btn btn-primary" onclick="saveMeta()">Save details</button>
   </div>
 </div>
@@ -670,7 +688,7 @@
 <script>
 /* ---------------- State & persistence ---------------- */
 let state = {
-  meta: { name:'', region:1, market:'', month:'June', year:2026, reg:'', engine:'', fuelType:'Petrol', homePostcode:'' },
+  meta: { name:'', region:1, market:'', month:'June', year:2026, reg:'', engine:'', fuelType:'Petrol', homePostcode:'', vehicles:[] },
   mileage: [], expenses: [], fuel: [], odo: { start:'' },
   reportOptions: { includeJourney: false },
   standingCharges: [
@@ -994,6 +1012,7 @@ function applyStateDefaults(){
   if(state.meta.fuelType===undefined) state.meta.fuelType = 'Petrol';
   if(state.meta.region===undefined || state.meta.region===null || state.meta.region==='') state.meta.region = 1;
   if(state.meta.homePostcode===undefined) state.meta.homePostcode = '';
+  if(!Array.isArray(state.meta.vehicles)) state.meta.vehicles = [];
   if(!state.odo) state.odo = { start:'' };
   if(!state.reportOptions) state.reportOptions = { includeJourney:false };
   if(!Array.isArray(state.standingCharges)){
@@ -1111,6 +1130,7 @@ function renderMetaInputs(){
   document.getElementById('in_reg').value = state.meta.reg;
   document.getElementById('in_engine').value = state.meta.engine;
   document.getElementById('in_fuel_type').value = state.meta.fuelType || 'Petrol';
+  renderExtraVehicleRows();
   document.getElementById('in_odo_start').value = state.odo.start || '';
   document.getElementById('in_odo_start').disabled = true;
   document.getElementById('in_odo_start').style.background = 'var(--paper-dim)';
@@ -1129,10 +1149,97 @@ function renderMetaDisplay(){
   prefillMileageJourney();
 }
 
+/* ---------------- Multiple vehicles ---------------- */
+function renderExtraVehicleRows(){
+  const box = document.getElementById('extraVehicleList');
+  const esc = v=>String(v||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  box.innerHTML = (state.meta.vehicles||[]).map(v=>vehicleRowHtml(v, esc)).join('');
+}
+function vehicleRowHtml(v, esc){
+  const fts = ['Petrol','Diesel','Hybrid','Electric'];
+  return `<div class="row2 xv-row" style="align-items:end; margin-bottom:8px;">
+    <input type="text" class="xv-reg" placeholder="Reg e.g. AB12 CDE" value="${esc(v.reg)}" oninput="forceUpper(this)" style="text-transform:uppercase;">
+    <input type="text" class="xv-engine" placeholder="Engine e.g. 2.0L" value="${esc(v.engine)}">
+    <select class="xv-fuel">${fts.map(f=>`<option${f===(v.fuelType||'Petrol')?' selected':''}>${f}</option>`).join('')}</select>
+    <button type="button" class="btn btn-ghost" style="width:auto; padding:8px 12px;" onclick="this.closest('.xv-row').remove()">Remove</button>
+  </div>`;
+}
+function addExtraVehicleRow(){
+  document.getElementById('extraVehicleList').insertAdjacentHTML('beforeend', vehicleRowHtml({}, s=>s));
+}
+function readExtraVehicleRows(){
+  return [...document.querySelectorAll('#extraVehicleList .xv-row')].map(r=>({
+    reg: r.querySelector('.xv-reg').value.trim().toUpperCase(),
+    engine: r.querySelector('.xv-engine').value.trim(),
+    fuelType: r.querySelector('.xv-fuel').value
+  })).filter(v=>v.reg);
+}
+function allVehicles(){
+  const list = [];
+  if(state.meta.reg) list.push({ reg:state.meta.reg, engine:state.meta.engine, fuelType:state.meta.fuelType });
+  (state.meta.vehicles||[]).forEach(v=>{ if(v.reg && !list.some(x=>x.reg===v.reg)) list.push(v); });
+  return list;
+}
+function renderVehiclePicker(keep){
+  const vs = allVehicles();
+  const wrap = document.getElementById('m_vehicle_wrap');
+  const sel = document.getElementById('m_vehicle');
+  if(!wrap || !sel) return;
+  const prev = keep !== undefined ? keep : sel.value;
+  wrap.style.display = vs.length > 1 ? '' : 'none';
+  sel.innerHTML = vs.map(v=>`<option value="${v.reg}">${v.reg}${v.engine?' ('+v.engine+')':''}</option>`).join('');
+  if(prev && vs.some(v=>v.reg===prev)) sel.value = prev;
+}
+// Vehicles used by a set of entries, falling back to the main vehicle.
+function vehiclesUsed(data){
+  const regs = [...new Set((data.mileage||[]).map(e=>e.vehicle).filter(Boolean))];
+  const known = [data.meta].concat(data.meta.vehicles||[]);
+  if(!regs.length) return { reg:data.meta.reg, engine:data.meta.engine, fuelType:data.meta.fuelType };
+  const found = regs.map(r=>known.find(v=>v.reg===r) || {reg:r});
+  const uniq = k=>[...new Set(found.map(v=>v[k]).filter(Boolean))].join(' / ');
+  return { reg: regs.join(' / '), engine: uniq('engine'), fuelType: uniq('fuelType') };
+}
+
+/* ---------------- Bulk holiday ---------------- */
+async function saveHolidayPeriod(){
+  const from = document.getElementById('h_from').value;
+  const to = document.getElementById('h_to').value;
+  const note = document.getElementById('h_note').value.trim() || 'Holiday';
+  const skipWe = document.getElementById('h_skipwe').checked;
+  if(!from || !to){ showToast('Pick a From and To date'); return; }
+  if(to < from){ showToast('"To" is before "From"'); return; }
+  const days = [];
+  for(let d = new Date(from+'T00:00:00'); d <= new Date(to+'T00:00:00'); d.setDate(d.getDate()+1)){
+    const dow = d.getDay();
+    if(skipWe && (dow===0 || dow===6)) continue;
+    days.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'));
+  }
+  if(!days.length){ showToast('No working days in that range'); return; }
+  if(days.length > 62){ showToast('Max 62 days at a time'); return; }
+  const taken = new Set(state.mileage.map(e=>e.date));
+  let added = 0, skipped = 0, n = 0;
+  const base = Date.now();
+  for(const date of days){
+    if(taken.has(date)){ skipped++; continue; }
+    await routeEntrySave('mileage', { date, office:'N', start:'', end:'', postcodes:'', biz:0, pers:0, notes:note, id: base + (n++) }, '');
+    added++;
+  }
+  document.getElementById('h_from').value = ''; document.getElementById('h_to').value = '';
+  renderAll();
+  showToast(`${added} day${added===1?'':'s'} added` + (skipped ? `, ${skipped} skipped (already had entries)` : ''));
+}
+
+// Odometer tracks the main vehicle only: miles logged against an additional
+// (occasional) vehicle are left out of the start + miles end reading.
+function odoMiles(entries, meta){
+  const extra = new Set(((meta && meta.vehicles)||[]).map(v=>v.reg));
+  return (entries||[]).reduce((s,e)=> extra.has(e.vehicle) ? s : s+(e.biz||0)+(e.pers||0), 0);
+}
+
 function calculatedOdoEnd(){
   const start = parseFloat(state.odo.start);
   if(isNaN(start)) return null;
-  return start + totals().totalMi;
+  return start + odoMiles(state.mileage, state.meta);
 }
 
 async function unlockOdoStart(){
@@ -1173,7 +1280,7 @@ async function getPreviousMonthEndOdo(monthName, year){
     const prevDoc = JSON.parse(res.value);
     const startV = parseFloat(prevDoc.odo && prevDoc.odo.start);
     if(isNaN(startV)) return null;
-    const total = (prevDoc.mileage||[]).reduce((s,e)=>s+(e.biz||0)+(e.pers||0),0);
+    const total = odoMiles(prevDoc.mileage||[], state.meta);
     return startV + total;
   }catch(e){ return null; }
 }
@@ -1222,6 +1329,7 @@ async function saveMeta(){
   state.meta.reg = document.getElementById('in_reg').value.trim().toUpperCase();
   state.meta.engine = document.getElementById('in_engine').value.trim();
   state.meta.fuelType = document.getElementById('in_fuel_type').value;
+  state.meta.vehicles = readExtraVehicleRows();
   state.odo.start = document.getElementById('in_odo_start').value;
 
   // If month/year/name changed, this is effectively a new logbook period.
@@ -1345,6 +1453,7 @@ async function saveMileage(){
     end: document.getElementById('m_end').value.trim().toUpperCase(),
     postcodes: document.getElementById('m_postcodes').value.trim().toUpperCase(),
     biz, pers,
+    vehicle: (document.getElementById('m_vehicle').value || state.meta.reg || ''),
     notes: document.getElementById('m_notes').value.trim(),
     id: editId ? parseInt(editId) : Date.now()
   };
@@ -1371,6 +1480,7 @@ function editMileage(id){
   document.getElementById('m_biz').value = e.biz || '';
   document.getElementById('m_pers').value = e.pers || '';
   document.getElementById('m_notes').value = e.notes;
+  renderVehiclePicker(e.vehicle || state.meta.reg);
   document.getElementById('mileageFormTitle').textContent = 'Edit daily entry';
   document.getElementById('m_submit_btn').textContent = 'Save changes';
   document.getElementById('m_cancel_btn').style.display = '';
@@ -1414,7 +1524,7 @@ function renderMileageList(){
   }
   list.innerHTML = state.mileage.map(e=>{
     const total = e.biz + e.pers;
-    const tag = e.office==='Y' ? `<span class="entry-tag office">Office</span>` : `<span class="entry-tag">On road</span>`;
+    const tag = (e.office==='Y' ? `<span class="entry-tag office">Office</span>` : `<span class="entry-tag">On road</span>`) + (e.vehicle && allVehicles().length>1 ? ` <span class="entry-tag">${e.vehicle}</span>` : '');
     const route = [e.start, e.postcodes, e.end].filter(Boolean).join(' → ');
     return `<div class="entry">
       <button class="entry-del" onclick="deleteMileage(${e.id})">&times;</button>
@@ -2323,9 +2433,10 @@ async function buildMileageReportBuffer(data, range){
   const monthCell = ws.getCell('E3');
   monthCell.value = new Date(Date.UTC(year, monthIndex, 1));
   monthCell.numFmt = 'mmm-yy';
-  ws.getCell('B4').value = data.meta.reg;
-  ws.getCell('E4').value = data.meta.fuelType;
-  ws.getCell('H4').value = data.meta.engine;
+  const vu = vehiclesUsed(data);
+  ws.getCell('B4').value = vu.reg;
+  ws.getCell('E4').value = vu.fuelType;
+  ws.getCell('H4').value = vu.engine;
   ws.getCell('E46').value = parseFloat(data.odo.start) || 0;
 
   // Clear values for the whole data range first (never touch H — formula column).
@@ -2523,7 +2634,7 @@ function buildEmailPreview(){
   lines.push(`BDM: ${state.meta.name||'-'}`);
   lines.push(`Region: ${state.meta.region||'-'}`);
   lines.push(`Market: ${state.meta.market||'-'}`);
-  lines.push(`Vehicle: ${state.meta.reg||'-'} (${state.meta.engine||'-'}, ${state.meta.fuelType||'-'})`);
+  { const vu = vehiclesUsed(state); lines.push(`Vehicle: ${vu.reg||'-'} (${vu.engine||'-'}, ${vu.fuelType||'-'})`); }
   lines.push(``);
   lines.push(`MILEAGE`);
   lines.push(`Odometer start: ${hasOdo?fmtMi(startV):'-'}`);
@@ -2594,6 +2705,7 @@ function showToast(msg){
 /* ---------------- Render all ---------------- */
 function renderAll(){
   renderMetaDisplay();
+  renderVehiclePicker();
   renderStandingCharges();
   renderMileageList();
   renderExpenseList();
