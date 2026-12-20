@@ -1,0 +1,1336 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mileage Co-Pilot</title>
+<meta name="theme-color" content="#0A4C8C">
+<link rel="manifest" href="copilot.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-storage-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* Direction: UK road-sign blue and road-marking yellow. Phone-width app: header, scrolling main, tab bar. Sheets slide over from the bottom. */
+:root{
+  --ground:#EEF1F2;--surface:#FFFFFF;--ink:#12232B;--muted:#4F6169;--line:#D3DBDF;
+  --brand:#0A4C8C;--on-brand:#FFFFFF;--brand-soft:#DCE8F4;--mark:#F4C20D;--on-mark:#12232B;
+  --good:#1B6E44;--good-bg:#DFF1E6;--warn:#8A4B00;--warn-bg:#FFF0D1;--bad:#A8231B;
+  --disp:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;
+  --body:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --ground:#0C161B;--surface:#15252C;--ink:#E8EEF0;--muted:#9DB0B8;--line:#2A3E47;
+    --brand:#5AA2E6;--on-brand:#06121A;--brand-soft:#17344F;
+    --good:#5FD08F;--good-bg:#12352362;--warn:#F2B544;--warn-bg:#3A2B0C;--bad:#FF8A80;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#0C161B;--surface:#15252C;--ink:#E8EEF0;--muted:#9DB0B8;--line:#2A3E47;
+  --brand:#5AA2E6;--on-brand:#06121A;--brand-soft:#17344F;
+  --good:#5FD08F;--good-bg:#12352362;--warn:#F2B544;--warn-bg:#3A2B0C;--bad:#FF8A80;
+  color-scheme:dark;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--ground);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.4;-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+.num{font-family:var(--disp);font-variant-numeric:tabular-nums}
+#app{position:relative;display:flex;flex-direction:column;height:100%;max-width:440px;margin:0 auto;background:var(--ground);overflow:hidden}
+@media (min-width:520px){#app{height:min(100%,880px);margin:max(0px,calc((100% - 880px)/2)) auto;border:1px solid var(--line);border-radius:28px}}
+</style>
+<style>
+/* header and tabs */
+.top{display:flex;align-items:center;gap:12px;padding:14px 16px 10px;background:var(--surface);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:8px;font-family:var(--disp);font-weight:700;font-size:20px;letter-spacing:.2px;margin-right:auto}
+.logo i{display:block;width:12px;height:22px;background:var(--mark);border-radius:3px;box-shadow:inset 0 0 0 2px var(--brand)}
+.vchip{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:1px solid var(--line);background:var(--surface);border-radius:22px;font-weight:600;font-size:14px}
+.vchip b{font-family:var(--disp);font-size:16px}
+.vchip .vn{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+main{flex:1;min-height:0;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+nav.tabs{display:grid;grid-template-columns:repeat(4,1fr);background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px;padding:8px 4px;border:0;background:none;color:var(--muted);font-size:12.5px;font-weight:600}
+nav.tabs button[aria-current="page"]{color:var(--brand)}
+nav.tabs button[aria-current="page"]::before{content:"";position:absolute;top:0;left:22%;right:22%;height:4px;background:var(--mark);border-radius:0 0 4px 4px}
+nav.tabs svg{width:24px;height:24px}
+.badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--bad);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center}
+:root[data-theme="dark"] .badge{color:#06121A}
+/* cards */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.card h2{margin:0 0 4px;font-family:var(--disp);font-size:20px;font-weight:700}
+.muted{color:var(--muted)}
+.small{font-size:14px}
+.eyebrow{margin:0;font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+.hero{background:var(--brand);color:var(--on-brand);border-radius:18px;padding:16px 18px;display:flex;flex-direction:column;gap:2px}
+.hero .eyebrow{color:inherit;opacity:.88}
+.hero .big{margin:0;font-size:46px;font-weight:700;line-height:1.05}
+.hero .sub{margin:0;font-size:15px;opacity:.95}
+.hero .rate{align-self:flex-start;margin-top:8px;background:var(--mark);color:var(--on-mark);border-radius:14px;padding:3px 10px;font-weight:700;font-size:14px}
+/* road bar */
+.road{position:relative;height:18px;margin:26px 0 8px;border-radius:9px;background:var(--brand-soft);overflow:visible}
+.road .f1,.road .f2{position:absolute;top:0;bottom:0;border-radius:9px 0 0 9px}
+.road .f1{left:0;background:var(--brand)}
+.road .f2{background:var(--warn);border-radius:0}
+.road .mk{position:absolute;top:-8px;bottom:-8px;width:4px;background:var(--mark);border-radius:2px;box-shadow:0 0 0 1px var(--ink)}
+.road .mk span{position:absolute;bottom:calc(100% + 2px);left:50%;transform:translateX(-50%);font-family:var(--disp);font-weight:700;font-size:13px;white-space:nowrap}
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;border:0;border-radius:23px;background:var(--brand);color:var(--on-brand);font-weight:600}
+.btn.mark{background:var(--mark);color:var(--on-mark)}
+.btn.ghost{background:transparent;color:var(--brand);border:1.5px solid var(--brand)}
+.btn.block{width:100%}
+.btn.sm{min-height:44px;padding:0 14px;font-size:14.5px}
+.btn[disabled]{opacity:.55;cursor:default}
+.row{display:flex;gap:10px;align-items:center}
+.row.wrap{flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+/* checks */
+.check{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:12px;background:var(--warn-bg);border:1px solid var(--line)}
+.check p{margin:0}
+.check strong{font-weight:600}
+.ok{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:12px;background:var(--good-bg);color:var(--good);font-weight:600}
+/* lists */
+.day{margin:6px 0 -4px;font-family:var(--disp);font-weight:700;font-size:17px}
+.item{display:flex;flex-direction:column;gap:8px;padding:12px 14px;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+.item .l1{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.item .l1 b{font-weight:600}
+.item .amt{font-family:var(--disp);font-weight:700;font-size:19px;white-space:nowrap}
+.pill{display:inline-block;padding:2px 9px;border-radius:12px;background:var(--brand-soft);font-size:13px;font-weight:600}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.good{background:var(--good-bg);color:var(--good)}
+.seg{display:inline-grid;grid-template-columns:1fr 1fr;border:1.5px solid var(--brand);border-radius:20px;overflow:hidden}
+.seg button{min-height:44px;padding:0 14px;border:0;background:transparent;color:var(--brand);font-weight:600;font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--brand);color:var(--on-brand)}
+.live{background:var(--mark);color:var(--on-mark);border-radius:16px;padding:14px 16px;display:flex;align-items:center;gap:12px}
+.live .t{font-family:var(--disp);font-size:30px;font-weight:700;line-height:1}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--bad);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.25}}
+/* calendar */
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .h{font-size:12px;font-weight:600;color:var(--muted);text-align:center}
+.cal .c{min-height:44px;border-radius:8px;border:1px solid var(--line);padding:3px 5px;font-size:12px;display:flex;flex-direction:column;justify-content:space-between}
+.cal .c b{font-family:var(--disp);font-size:14px}
+.cal .c.we{background:var(--brand-soft);border-color:transparent}
+.cal .c.gap{border:2px dashed var(--bad)}
+.cal .c.fut{opacity:.45}
+.cal .c.away{background:var(--warn-bg);border-color:transparent}
+.wk{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cal .c.nil{border:0}
+.lines{display:flex;flex-direction:column}
+.lines .ln{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);align-items:center}
+.lines .ln:last-child{border-bottom:0}
+.lines .tot{font-weight:700;font-family:var(--disp);font-size:20px}
+/* sheets */
+.sheet{position:absolute;inset:0;display:none;z-index:10}
+.sheet.open{display:block}
+.sheet .back{position:absolute;inset:0;background:rgba(5,12,16,.55)}
+.sheet .panel{position:absolute;left:0;right:0;bottom:0;max-height:92%;overflow-y:auto;background:var(--surface);border-radius:22px 22px 0 0;padding:16px 16px 22px;display:flex;flex-direction:column;gap:12px}
+.sheet h2{margin:0;font-family:var(--disp);font-size:24px}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label,.lab{font-size:14px;font-weight:600;color:var(--muted)}
+.field input,.field select,.field textarea{min-height:46px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--ground);width:100%}
+.field textarea{min-height:140px;resize:none}
+.opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{position:relative}
+.opt input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.opt span{display:flex;align-items:center;min-height:44px;padding:0 14px;border:1.5px solid var(--line);border-radius:22px;background:var(--surface);font-weight:600;font-size:14.5px}
+.opt input:checked+span{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+.opt input:focus-visible+span{outline:3px solid var(--mark);outline-offset:2px}
+.chipbtn{min-height:44px;padding:0 14px;border:1.5px dashed var(--brand);border-radius:22px;background:none;color:var(--brand);font-weight:600;font-size:14px}
+.err{color:var(--bad);font-weight:600;font-size:14px;margin:0}
+.receipt-img{align-self:center;width:150px;border-radius:8px;border:1px solid var(--line);background:#fff}
+.receipt-img img{display:block;width:100%;max-height:200px;object-fit:cover;border-radius:8px}
+.toast{position:absolute;left:16px;right:16px;bottom:78px;z-index:20;background:var(--ink);color:var(--ground);padding:12px 16px;border-radius:12px;font-weight:600;display:none}
+.toast.on{display:block}
+.note{font-size:13px;color:var(--muted);margin:0}
+.mgrbar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:var(--brand-soft);font-weight:600}
+.sumrow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sumrow div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 8px;text-align:center}
+.sumrow b{display:block;font-size:22px;font-family:'Barlow Semi Condensed',sans-serif}
+.sumrow span{font-size:12.5px;color:var(--muted)}
+.item.tap{text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer}
+.pill.mute{background:var(--line);color:var(--muted)}
+.flaglist{margin:0;padding-left:18px;font-size:14.5px}
+.flaglist li{margin:4px 0}
+.plan{display:flex;flex-direction:column;gap:6px;padding:14px;border:1.5px solid var(--line);border-radius:14px;background:var(--surface)}
+.plan.best{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft)}
+.plan .pr{font-family:'Barlow Semi Condensed',sans-serif;font-size:28px;font-weight:700}
+.plan ul{margin:0;padding-left:18px;font-size:14.5px}
+.plan li{margin:3px 0}
+</style>
+
+<style>
+.mbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mbar b{font-family:'Barlow Semi Condensed',sans-serif;font-size:21px}
+.mbar button{min-width:48px;min-height:44px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);color:var(--brand);font-size:20px;font-weight:700}
+.login{position:absolute;inset:0;z-index:50;background:var(--ground);display:flex;flex-direction:column;justify-content:center;gap:12px;padding:24px;overflow:auto}
+.login h1{margin:0;font-family:'Barlow Semi Condensed',sans-serif;font-size:30px}
+.status{padding:12px 14px;border-radius:12px;font-weight:600}
+.status.wait{background:var(--brand-soft)}
+.status.good{background:var(--good-bg);color:var(--good)}
+.status.bad{background:var(--warn-bg);color:var(--warn)}
+.sync{font-size:12.5px;color:var(--muted);text-align:center;margin:0}
+.mgrbar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:12px;background:var(--brand-soft);font-weight:600}
+.sumrow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sumrow div{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 8px;text-align:center}
+.sumrow b{display:block;font-size:22px;font-family:'Barlow Semi Condensed',sans-serif}
+.sumrow span{font-size:12.5px;color:var(--muted)}
+.item.tap{text-align:left;width:100%;font:inherit;color:inherit;cursor:pointer}
+.pill.mute{background:var(--line);color:var(--muted)}
+.flaglist{margin:0;padding-left:18px;font-size:14.5px}
+.flaglist li{margin:4px 0}
+.thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;border:1px solid var(--line)}
+.logo{white-space:nowrap;font-size:19px;min-width:0}.vchip{flex-shrink:0}.vchip b{white-space:nowrap}.vchip .vn{max-width:90px}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="logo"><i aria-hidden="true"></i>Mileage Co-Pilot</div>
+    <button class="vchip" data-act="settings" id="vchip" aria-label="Your details and vehicles"></button>
+  </header>
+  <main id="main"></main>
+  <nav class="tabs" id="tabs" aria-label="Sections"></nav>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Details"><div class="back" data-act="close"></div><div class="panel" id="panel"></div></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="login" id="login">
+    <h1>Mileage Co-Pilot</h1>
+    <p class="small muted" id="loginMsg" style="margin:0">Sign in with the email and password you were given.</p>
+    <div class="field"><label for="lgMail">Email</label><input id="lgMail" type="email" autocomplete="username" inputmode="email"></div>
+    <div class="field"><label for="lgPass">Password</label><input id="lgPass" type="password" autocomplete="current-password"></div>
+    <p class="err" id="lgErr" role="alert"></p>
+    <button class="btn block" data-act="login">Sign in</button>
+    <button class="btn ghost block" data-act="forgot">I forgot my password</button>
+    <p class="note">Trial version. Your entries are private to you and your manager sees only what you submit.</p>
+  </div>
+</div>
+<input type="file" id="fileImg" accept="image/*" hidden>
+<script>
+'use strict';
+/* ===== Mileage Co-Pilot, trial build =====
+   Same Firebase project as the Mileage Log. Own keys: cp:settings and cp:m:YYYY-MM under users/{uid}/kv,
+   receipt photos in users/{uid}/receipts/cp_{id}.jpg, submissions in copilot_submissions/{uid}_{YYYY-MM}. */
+var MANAGER_EMAILS=['roswell36.mg@gmail.com'];
+var LIMIT=10000;
+var RATES={2025:[0.45,0.25],2026:[0.55,0.25]};   /* HMRC car and van, tax year starting 6 April of that year */
+var VEH={
+  company:{name:'Company car',short:'Company car',note:'Your employer pays for the car. Log business and personal miles, and add fuel receipts with litres.'},
+  car:{name:'Own car or van',short:'Car or van',note:'HMRC rate: 55p a mile for the first 10,000 business miles in the tax year, then 25p. Fuel is included.'},
+  moto:{name:'Motorcycle',short:'Motorbike',note:'24p a mile. No 10,000 mile switch.'},
+  bike:{name:'Bicycle',short:'Bicycle',note:'20p a mile. No 10,000 mile switch.'},
+  hire:{name:'Hire car',short:'Hire car',note:'Your employer pays for the hire. Log miles and add fuel receipts with litres. Check your employer policy.'}
+};
+/* England and Wales bank holidays. Scotland and Northern Ireland differ. */
+var BH=['2026-01-01','2026-04-03','2026-04-06','2026-05-04','2026-05-25','2026-08-31','2026-12-25','2026-12-28','2027-01-01','2027-03-26','2027-03-29','2027-05-03','2027-05-31','2027-08-30','2027-12-27','2027-12-28'];
+var ABS_TYPES=['Holiday','Sick','Training','Other'];
+var ABS_SHORT={Holiday:'Hol',Sick:'Sick',Training:'Train',Other:'Away'};
+var DOW=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+var MONTH_NAMES=['January','February','March','April','May','June','July','August','September','October','November','December'];
+var CATS=['Parking','Meals','Entertainment','Fuel','Tolls and charges','Public transport and taxis','Flights','Accommodation','Phone and data','Working from home','Office and stationery','Postage and courier','Training and courses','Software and subscriptions','Tools and workwear','Other'];
+var TRAVEL_CATS=['Parking','Meals','Entertainment','Fuel','Tolls and charges','Public transport and taxis'];
+var CATINFO={
+  'Fuel':{ph:'Optional note',hint:'Fuel goes on your fuel sheet by litres. Add the litres and the receipt number.'},
+  'Meals':{hint:'Meals on a work trip. Check your policy: most employers do not pay for your usual lunch.'},
+  'Entertainment':{need:true,ph:'Who with, and why',hint:'Client or team entertainment. Employers usually want to know who and why, and many cap it. Check your policy.'},
+  'Accommodation':{ph:'Where, and which nights'},
+  'Working from home':{noreceipt:true,ph:'Which weeks or month',hint:'Your employer can pay up to £6 a week or £26 a month tax-free with no receipts. Since 6 April 2026 you cannot claim it from HMRC yourself.'},
+  'Training and courses':{ph:'Which course'},
+  'Tools and workwear':{ph:'What was bought'},
+  'Other':{need:true,ph:'What was it for?',hint:'Say what it was, so your employer can approve it.'}
+};
+var TOLLS=[['Dart Charge, Dartford Crossing','Pay by midnight the day after you cross. Miss it and a penalty follows.'],['M6 Toll',''],['Congestion Charge, London',''],['ULEZ, London','Only vehicles that do not meet the standard pay it.'],['Clean Air Zone','Charges depend on the zone and your vehicle.'],['Mersey Tunnels',''],['Humber Bridge',''],['Ferry or other crossing','']];
+var PURPOSES=['Customer visit','Supplier collection','Meeting','Training','Return','Other'];
+
+/* ---------- Firebase ---------- */
+var firebaseConfig={apiKey:"AIzaSyC9sRPRSukxPPNxQk_qqY5rI0ako01LFrk",authDomain:"mileage-log-2ee8b.firebaseapp.com",projectId:"mileage-log-2ee8b",storageBucket:"mileage-log-2ee8b.firebasestorage.app",messagingSenderId:"394675210292",appId:"1:394675210292:web:5e59f78945eb0d2fc56261"};
+var fbAuth=null, fbDb=null, fbStorage=null;
+function fbInit(){
+  if(typeof firebase==='undefined')return false;
+  firebase.initializeApp(firebaseConfig);
+  fbAuth=firebase.auth();fbDb=firebase.firestore();fbStorage=firebase.storage();
+  fbDb.enablePersistence({synchronizeTabs:true}).catch(function(e){console.warn('Offline persistence off',e.code);});
+  return true;
+}
+
+/* ---------- state ---------- */
+var U=null, P=null, M=null, CACHE={}, SUB=null, VIEW={tab:'month',mode:'',mgrYm:''};
+var LEGACY=null, DIRTY={}, photos={}, rc=null, pickFor=null, saveT=null, nidc=0, TEAM=[];
+
+function nid(){nidc=(nidc+1)%10;return Date.now()*10+nidc;}
+function newSettings(){return {v:1,name:'',region:1,market:'',homePostcode:'',reg:'',engine:'',fuelType:'Petrol',vehicles:[{id:1,type:'company',name:'Company car',reg:''}],active:1,week:['d','d','d','d','d','x','x'],absences:[],standing:[{id:'home',label:'Home Use',amount:18,enabled:true}],ytdOpen:{},since:'',setup:false};}
+function newMonth(ym){return {ym:ym,trips:[],receipts:[],dismissed:{},odoStart:''};}
+
+/* ---------- helpers ---------- */
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function gbp(n){return '£'+Number(n).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function mi(n){return Number(n).toLocaleString('en-GB',{minimumFractionDigits:1,maximumFractionDigits:1});}
+function $(id){return document.getElementById(id);}
+function pad(n){return n<10?'0'+n:''+n;}
+function isoOf(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function todayIso(){return isoOf(new Date());}
+function dlabel(iso){return new Date(iso+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});}
+function ymOf(iso){return iso.slice(0,7);}
+function mlabel(ym){return MONTH_NAMES[+ym.slice(5)-1]+' '+ym.slice(0,4);}
+function addMonth(ym,n){var y=+ym.slice(0,4),m=+ym.slice(5)-1+n;y+=Math.floor(m/12);m=((m%12)+12)%12;return y+'-'+pad(m+1);}
+function daysIn(ym){return new Date(+ym.slice(0,4),+ym.slice(5),0).getDate();}
+function tyOf(iso){var y=+iso.slice(0,4);return iso>=y+'-04-06'?y:y-1;}
+function carRates(ty){return RATES[ty]||RATES[2026];}
+function rangeLabel(a,b){return a===b?dlabel(a):dlabel(a)+' to '+dlabel(b);}
+function ico(n){
+  var p={month:'<path d="M4 20a8 8 0 1 1 16 0"/><path d="M12 20l4-6"/>',trips:'<circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h5"/>',receipts:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',report:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 13h5M10 17h5"/>'}[n];
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+}
+function toast(msg){var t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(function(){t.classList.remove('on');},3200);}
+function isManager(){return !!(U&&U.email&&MANAGER_EMAILS.indexOf(U.email.toLowerCase())>-1);}
+
+/* ---------- saving ---------- */
+function kvCol(){return fbDb.collection('users').doc(U.uid).collection('kv');}
+function kvId(k){return k.replace(/\//g,'_');}
+function kvSet(k,v){return kvCol().doc(kvId(k)).set({key:k,value:JSON.stringify(v)});}
+function setSync(t){var e=$('syncTxt');if(e)e.textContent=t;}
+function saveSoon(){if(M)touch(M.ym);clearTimeout(saveT);setSync('Saving…');saveT=setTimeout(flush,350);}
+function flush(){
+  if(!U||!P)return Promise.resolve();
+  clearTimeout(saveT);
+  var jobs=[kvSet('cp:settings',P)],keys=Object.keys(DIRTY);DIRTY={};
+  keys.forEach(function(k){if(CACHE[k])jobs.push(kvSet('cp:m:'+k,CACHE[k]));});
+  var p=Promise.all(jobs);
+  p.then(function(){setSync('Saved');},function(e){console.error('Save failed',e);keys.forEach(touch);setSync('Not saved');toast('Could not save. Check your signal and try again.');});
+  if(!navigator.onLine)setSync('Saved on this phone, will sync');
+  return p;
+}
+window.addEventListener('online',function(){setSync('Online');});
+window.addEventListener('offline',function(){setSync('Offline: saved on this phone');});
+function loadAll(){
+  return kvCol().get().then(function(snap){
+    CACHE={};P=null;LEGACY=null;var legacyKey='';
+    snap.docs.forEach(function(d){
+      var x=d.data();if(!x||!x.key)return;
+      try{
+        if(x.key==='cp:settings')P=JSON.parse(x.value);
+        else if(x.key.indexOf('cp:m:')===0){var m=JSON.parse(x.value);CACHE[m.ym]=m;}
+        else if(x.key.indexOf('bdmlog:')===0&&x.key>legacyKey){var lg=JSON.parse(x.value);if(lg&&lg.meta&&lg.meta.name){LEGACY=lg;legacyKey=x.key;}}
+      }catch(e){console.error('Skipped unreadable',x.key,e);}
+    });
+  });
+}
+function fixSettings(){
+  var d=newSettings();Object.keys(d).forEach(function(k){if(P[k]===undefined)P[k]=d[k];});
+  if(!P.vehicles.length)P.vehicles=d.vehicles;
+  if(!P.active||!P.vehicles.some(function(v){return v.id===P.active;}))P.active=P.vehicles[0].id;
+}
+function gotoMonth(ym){
+  M=CACHE[ym]||(CACHE[ym]=newMonth(ym));
+  M.trips=M.trips||[];M.receipts=M.receipts||[];M.dismissed=M.dismissed||{};
+  SUB=null;render();loadSub();
+}
+function loadSub(){
+  if(!U||!fbDb)return;var ym=M.ym;
+  fbDb.collection('copilot_submissions').doc(U.uid+'_'+ym).get().then(function(d){
+    if(M&&M.ym===ym){SUB=d.exists?d.data():null;if(!VIEW.mode)render();}
+  },function(e){console.warn('Submission status unavailable',e.code);});
+}
+
+/* ---------- calculations ---------- */
+function vehById(id){for(var i=0;i<P.vehicles.length;i++){if(P.vehicles[i].id===Number(id))return P.vehicles[i];}return P.vehicles[0];}
+function vehOf(t){return vehById(t.vid);}
+function actV(){return vehById(P.active);}
+function otherRate(type){return type==='moto'?0.24:type==='bike'?0.20:0;}
+function isFuelOnSheet(r){var t=vehById(r.vid).type;return t==='company'||t==='hire';}
+function refDate(){var t=todayIso(),end=M.ym+'-'+pad(daysIn(M.ym));return t<end&&t>=M.ym+'-01'?t:end;}
+function calc(){
+  var all=[],keys=Object.keys(CACHE).sort();
+  keys.forEach(function(k){if(k<=M.ym)CACHE[k].trips.forEach(function(t){all.push(t);});});
+  all.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id;});
+  var run={},claim=0,biz=0,per=0,byTrip={},byDay={},byVeh={};
+  all.forEach(function(t){
+    if(t.kind!=='b')return;
+    var ty=tyOf(t.date),v=vehOf(t),amt=0;
+    if(run[ty]===undefined)run[ty]=Number(P.ytdOpen[ty])||0;
+    if(v.type==='car'){var R=carRates(ty),first=Math.max(0,Math.min(t.miles,LIMIT-run[ty])),rest=t.miles-first;amt=first*R[0]+rest*R[1];run[ty]+=t.miles;}
+    else amt=t.miles*otherRate(v.type);
+    if(ymOf(t.date)===M.ym){byTrip[t.id]=amt;claim+=amt;biz+=t.miles;byDay[t.date]=(byDay[t.date]||0)+t.miles;var bv=byVeh[v.id]=byVeh[v.id]||{miles:0,amt:0};bv.miles+=t.miles;bv.amt+=amt;}
+  });
+  M.trips.forEach(function(t){if(t.kind==='p')per+=t.miles;});
+  var exp=0;
+  M.receipts.forEach(function(r){if(counts(r))exp+=r.amount;});
+  P.standing.forEach(function(s){if(s.enabled)exp+=Number(s.amount)||0;});
+  var ty=tyOf(refDate()),ytd=run[ty]!==undefined?run[ty]:(Number(P.ytdOpen[ty])||0),av=actV(),R2=carRates(ty);
+  var rate=av.type==='car'?(ytd<LIMIT?R2[0]:R2[1]):otherRate(av.type);
+  return {ytd:ytd,ty:ty,claim:claim,biz:biz,per:per,byTrip:byTrip,byDay:byDay,byVeh:byVeh,exp:exp,total:claim+exp,rate:rate};
+}
+function counts(r){return r.claim!==false&&r.cat!=='Fuel';}
+function hasTrip(d){return M.trips.some(function(t){return t.date===d;});}
+function dayInfo(iso){
+  var dt=new Date(iso+'T12:00:00'),pat=P.week[(dt.getDay()+6)%7];
+  if(pat==='x')return {t:'x'};
+  if(BH.indexOf(iso)>-1)return {t:'away',l:'BH'};
+  for(var i=0;i<P.absences.length;i++){var a=P.absences[i];if(iso>=a.from&&iso<=a.to)return {t:'away',l:ABS_SHORT[a.type]||'Away',type:a.type};}
+  if(pat==='o')return {t:'office',l:'Office'};
+  return {t:'d'};
+}
+function workingDays(from,to){
+  var n=0,d=new Date(from+'T12:00:00'),end=new Date(to+'T12:00:00'),g=0;
+  while(d<=end&&g++<400){var pat=P.week[(d.getDay()+6)%7];if(pat!=='x'&&BH.indexOf(isoOf(d))<0)n++;d.setDate(d.getDate()+1);}
+  return n;
+}
+function awayDays(){var n=0;for(var d=1;d<=daysIn(M.ym);d++){if(dayInfo(M.ym+'-'+pad(d)).t==='away')n++;}return n;}
+function gapDays(){
+  var out=[],t=todayIso();
+  for(var d=1;d<=daysIn(M.ym);d++){var iso=M.ym+'-'+pad(d);if(iso>=t)break;if(iso<(P.since||'0000'))continue;if(dayInfo(iso).t==='d'&&!hasTrip(iso))out.push(iso);}
+  return out;
+}
+function odoStartEff(){
+  if(M.odoStart!==''&&M.odoStart!=null&&!isNaN(parseFloat(M.odoStart)))return parseFloat(M.odoStart);
+  var prev=CACHE[addMonth(M.ym,-1)];
+  if(prev&&prev.odoStart!==''&&prev.odoStart!=null&&!isNaN(parseFloat(prev.odoStart))){
+    var tot=prev.trips.reduce(function(s,t){return s+t.miles;},0);
+    return Math.round((parseFloat(prev.odoStart)+tot)*10)/10;
+  }
+  return null;
+}
+function checks(){
+  var out=[],g=gapDays();
+  if(g.length)out.push({k:'gaps',days:g});
+  M.receipts.forEach(function(r){
+    if(r.claim===false)return;
+    var onSheet=isFuelOnSheet(r);
+    if(r.cat==='Fuel'&&!onSheet&&!M.dismissed['fu'+r.id])out.push({k:'fuel',r:r});
+    if(r.cat==='Fuel'&&onSheet&&!(r.litres>0)&&!M.dismissed['li'+r.id])out.push({k:'litres',r:r});
+    if(TRAVEL_CATS.indexOf(r.cat)>-1&&!hasTrip(r.date)&&!M.dismissed['rt'+r.id]&&!(r.cat==='Fuel'&&!onSheet))out.push({k:'notrip',r:r});
+    if(!r.photo&&!r.noreceipt&&!M.dismissed['ph'+r.id])out.push({k:'photo',r:r});
+  });
+  if(odoStartEff()===null&&!M.dismissed.odo)out.push({k:'odo'});
+  return out;
+}
+function ckText(c){
+  if(c.k==='gaps')return c.days.length+' working day'+(c.days.length>1?'s':'')+' with no trip and no time away booked';
+  if(c.k==='fuel')return 'Fuel '+gbp(c.r.amount)+' on '+dlabel(c.r.date)+' claimed on an own vehicle that already has a mileage rate';
+  if(c.k==='litres')return 'Fuel '+gbp(c.r.amount)+' on '+dlabel(c.r.date)+' has no litres';
+  if(c.k==='notrip')return c.r.supplier+' '+gbp(c.r.amount)+' on '+dlabel(c.r.date)+' with no trip logged that day';
+  if(c.k==='odo')return 'No start of month odometer reading';
+  return 'No photo for '+c.r.supplier+' '+gbp(c.r.amount);
+}
+
+/* ---------- views ---------- */
+function monthBar(){return '<div class="mbar"><button data-act="prevM" aria-label="Previous month">‹</button><b>'+mlabel(M.ym)+'</b><button data-act="nextM" aria-label="Next month">›</button></div>';}
+function subBanner(){
+  if(!SUB)return '';
+  if(SUB.status==='approved')return '<div class="status good">Approved'+(SUB.decidedAt?' on '+dlabel(SUB.decidedAt.slice(0,10)):'')+'. Nothing more to do.</div>';
+  if(SUB.status==='returned')return '<div class="status bad">Sent back by your manager: '+esc(SUB.note||'no note')+'<br><span class="small">Fix it, then submit again from the Report tab.</span></div>';
+  return '<div class="status wait">Submitted'+(SUB.submittedAt?' on '+dlabel(SUB.submittedAt.slice(0,10)):'')+'. Waiting for your manager.</div>';
+}
+function priced(){return P.vehicles.some(function(v){return v.type==='car'||v.type==='moto'||v.type==='bike';});}
+function vMonth(){
+  var c=calc(),av=actV(),ck=checks(),h=monthBar(),hasCar=P.vehicles.some(function(x){return x.type==='car';});
+  h+=subBanner();
+  h+='<section class="hero"><p class="eyebrow">'+mlabel(M.ym)+(priced()?' claim so far':' expenses so far')+'</p><p class="big num">'+gbp(priced()?c.total:c.exp)+'</p>'
+    +'<p class="sub">'+mi(c.biz)+' business miles · '+mi(c.per)+' personal'+(priced()?' · '+gbp(c.claim)+' mileage':'')+' · '+gbp(c.exp)+' expenses</p>'
+    +'<span class="rate num">'+esc(av.name)+': '+(c.rate>0?Math.round(c.rate*100)+'p a mile now':'no mileage rate')+'</span></section>';
+  if(hasCar){
+    var scale=Math.max(11000,c.ytd*1.05),p1=Math.min(c.ytd,LIMIT)/scale*100,p2=Math.max(0,c.ytd-LIMIT)/scale*100,mk=LIMIT/scale*100,R=carRates(c.ty);
+    var left=LIMIT-c.ytd,msg=left>0?'<b class="num">'+mi(left)+' miles</b> until your car rate drops from '+Math.round(R[0]*100)+'p to '+Math.round(R[1]*100)+'p.':'You are past 10,000 miles. New car miles pay '+Math.round(R[1]*100)+'p.';
+    h+='<section class="card"><h2>Tax year mileage line</h2><div class="road" role="img" aria-label="'+mi(c.ytd)+' of 10,000 car miles used this tax year">'
+      +'<div class="f1" style="width:'+p1+'%"></div>'+(p2>0?'<div class="f2" style="left:'+mk+'%;width:'+p2+'%"></div>':'')
+      +'<div class="mk" style="left:'+mk+'%"><span>10,000</span></div></div>'
+      +'<p class="small" style="margin:0 0 4px">'+msg+'</p><p class="note">'+mi(c.ytd)+' business miles so far in the tax year (6 April to 5 April) in your own cars and vans. Other vehicles do not count.</p></section>';
+  }
+  h+='<h2 class="day" style="margin-top:4px">'+(ck.length?ck.length+' to check before month end':'Checks')+'</h2>';
+  if(!ck.length)h+='<div class="ok">All clear. Your month pack is ready to build.</div>';
+  ck.forEach(function(x){h+=checkHtml(x);});
+  h+=vAway();
+  h+='<section class="card"><h2>Month-end pack</h2><p class="small muted" style="margin:0 0 10px">Your mileage log, expenses sheet and receipt photos, on your company templates.</p><button class="btn block" data-act="tab" data-t="report">'+(ck.length?'See the pack':'Build the pack')+'</button></section>';
+  h+='<p class="sync" id="syncTxt">Online</p>';
+  return h;
+}
+function vAway(){
+  var list=P.absences.slice().sort(function(a,b){return a.from<b.from?-1:1;});
+  var h='<section class="card"><h2>Time away</h2><p class="small muted" style="margin:0 0 10px">Book holiday, sickness or training once. Every day in the range is covered, so nothing gets flagged.</p>';
+  if(list.length){
+    h+='<div class="lines">';
+    list.forEach(function(a){
+      var n=workingDays(a.from,a.to),r=rangeLabel(a.from,a.to);
+      h+='<div class="ln"><span><span class="pill">'+esc(a.type)+'</span><br><b>'+r+'</b><br><span class="small muted">'+n+' working day'+(n===1?'':'s')+'</span></span>'
+        +'<button class="btn ghost sm" data-act="editAbs" data-id="'+a.id+'" aria-label="Change '+esc(a.type)+', '+r+'">Change</button></div>';
+    });
+    h+='</div>';
+  }else h+='<p class="small" style="margin:0">Nothing booked.</p>';
+  h+='<p class="note" style="margin:8px 0">Bank holidays are added for you (England and Wales).</p><button class="btn block" data-act="absence">Plan time away</button></section>';
+  return h;
+}
+function checkHtml(x){
+  var h='<div class="check">';
+  if(x.k==='gaps'){
+    h+='<p><strong>No trips logged on '+x.days.length+' working day'+(x.days.length>1?'s':'')+'.</strong> Were you away, or did you forget a trip?</p>';
+    x.days.forEach(function(d){
+      h+='<div class="row wrap"><span class="grow"><b>'+dlabel(d)+'</b></span><button class="btn ghost sm" data-act="absence" data-d="'+d+'">Plan time away</button><button class="btn sm" data-act="addTrip" data-d="'+d+'">Add trip</button></div>';
+    });
+  }else if(x.k==='fuel'){
+    h+='<p><strong>Fuel '+gbp(x.r.amount)+' on '+dlabel(x.r.date)+'.</strong> The mileage rate for '+esc(vehById(x.r.vid).name)+' already covers fuel. Claiming both is double-dipping, and your employer can ask for it back. Was it a company or hire car?</p>'
+      +'<div class="row wrap"><button class="btn sm" data-act="noclaim" data-id="'+x.r.id+'">Leave it out</button><button class="btn ghost sm" data-act="pickVeh" data-id="'+x.r.id+'">Different vehicle</button></div>';
+  }else if(x.k==='litres'){
+    h+='<p><strong>Fuel '+gbp(x.r.amount)+' on '+dlabel(x.r.date)+' has no litres.</strong> Your fuel sheet needs the litres and the receipt number.</p>'
+      +'<div class="row wrap"><button class="btn sm" data-act="editReceipt" data-id="'+x.r.id+'">Add litres</button><button class="btn ghost sm" data-act="keep" data-key="li'+x.r.id+'">Keep as it is</button></div>';
+  }else if(x.k==='notrip'){
+    h+='<p><strong>'+esc(x.r.cat)+' '+gbp(x.r.amount)+' on '+dlabel(x.r.date)+', but no trip that day.</strong> '+esc(x.r.supplier)+'.</p>'
+      +'<div class="row wrap"><button class="btn sm" data-act="addTrip" data-d="'+x.r.date+'">Add the trip</button><button class="btn ghost sm" data-act="keep" data-key="rt'+x.r.id+'">Keep as it is</button></div>';
+  }else if(x.k==='photo'){
+    h+='<p><strong>'+esc(x.r.cat)+' '+gbp(x.r.amount)+' has no receipt photo.</strong> Your employer will ask for one.'+(x.r.cat==='Tolls and charges'?' For a toll, a screenshot of the payment email works.':'')+'</p>'
+      +'<div class="row wrap"><button class="btn sm" data-act="addPhoto" data-id="'+x.r.id+'">Add photo</button><button class="btn ghost sm" data-act="keep" data-key="ph'+x.r.id+'">No receipt exists</button></div>';
+  }else if(x.k==='odo'){
+    h+='<p><strong>Add your odometer reading from the start of the month.</strong> The mileage template needs it. Next month it carries over by itself.</p>'
+      +'<div class="row wrap"><button class="btn sm" data-act="odo">Add reading</button><button class="btn ghost sm" data-act="keep" data-key="odo">Skip this month</button></div>';
+  }
+  return h+'</div>';
+}
+function recentJourneys(){
+  var f={};
+  Object.keys(CACHE).forEach(function(k){CACHE[k].trips.forEach(function(t){var key=t.from+'||'+t.to;if(!f[key])f[key]={from:t.from,to:t.to,miles:t.miles,purpose:t.purpose,n:0};f[key].n++;f[key].miles=t.miles;f[key].purpose=t.purpose;});});
+  return Object.keys(f).map(function(k){return f[k];}).sort(function(a,b){return b.n-a.n;}).slice(0,6);
+}
+function vTrips(){
+  var c=calc(),h=monthBar();
+  h+='<button class="btn mark block" data-act="addTrip">Add a trip</button>';
+  h+='<p class="note">Tap Business or Personal on any trip. Journeys you repeat are saved, so repeat trips take two taps.</p>';
+  var days={};M.trips.forEach(function(t){(days[t.date]=days[t.date]||[]).push(t);});
+  var ds=Object.keys(days).sort().reverse();
+  if(!ds.length)h+='<p class="small muted">No trips yet this month.</p>';
+  ds.forEach(function(d){
+    h+='<h2 class="day">'+dlabel(d)+'</h2>';
+    days[d].forEach(function(t){
+      var biz=t.kind==='b',pr=biz&&otherRate(vehOf(t).type)>0||biz&&vehOf(t).type==='car';
+      h+='<div class="item"><div class="l1"><b>'+esc(t.from)+' → '+esc(t.to)+'</b><span class="amt">'+(pr?gbp(c.byTrip[t.id]||0):'')+'</span></div>'
+        +'<div class="row wrap"><span class="small muted grow">'+mi(t.miles)+' miles · '+esc(t.purpose)+(P.vehicles.length>1?' · '+esc(vehOf(t).name):'')+'</span>'
+        +'<span class="seg" role="group" aria-label="Trip type"><button data-act="kind" data-id="'+t.id+'" data-k="b" aria-pressed="'+biz+'">Business</button><button data-act="kind" data-id="'+t.id+'" data-k="p" aria-pressed="'+!biz+'">Personal</button></span>'
+        +'<button class="btn ghost sm" data-act="editTrip" data-id="'+t.id+'" aria-label="Edit trip to '+esc(t.to)+'">Edit</button></div></div>';
+    });
+  });
+  return h;
+}
+function vReceipts(){
+  var h=monthBar()+'<div class="row"><button class="btn mark grow" data-act="scan">Add a receipt</button><button class="btn ghost" data-act="toll">Toll or charge</button></div>'
+    +'<button class="btn ghost block" data-act="manual">Add an expense without a receipt</button>';
+  var rs=M.receipts.slice().sort(function(a,b){return a.date<b.date?1:-1;});
+  if(!rs.length)h+='<p class="small muted">No receipts yet this month.</p>';
+  rs.forEach(function(r){
+    var flag='';
+    if(r.cat==='Fuel'&&r.claim!==false&&!isFuelOnSheet(r))flag='<span class="pill warn">Already in the mileage rate</span>';
+    else if(r.claim===false)flag='<span class="pill">Not claimed</span>';
+    else if(r.noreceipt)flag='<span class="pill">No receipt needed</span>';
+    else if(!r.photo)flag='<span class="pill warn">No photo</span>';
+    else flag='<span class="pill good">Photo attached</span>';
+    var more=(r.cat==='Fuel'&&r.litres?r.litres+' litres'+(r.invoice?' · receipt '+esc(r.invoice):''):'');
+    h+='<div class="item"><div class="l1"><b>'+esc(r.supplier)+'</b><span class="amt">'+gbp(r.amount)+'</span></div>'
+      +'<div class="row wrap"><span class="small muted grow">'+dlabel(r.date)+' · '+esc(r.cat)+(r.cat==='Fuel'&&P.vehicles.length>1?' · '+esc(vehById(r.vid).name):'')+'</span>'+flag+'<button class="btn ghost sm" data-act="editReceipt" data-id="'+r.id+'" aria-label="Edit '+esc(r.supplier)+'">Edit</button></div>'
+      +(r.desc||more?'<div class="small muted">'+esc([r.desc,more].filter(Boolean).join(' · '))+'</div>':'')+'</div>';
+  });
+  return h;
+}
+function vReport(){
+  var c=calc(),ck=checks(),h=monthBar()+subBanner(),nd=daysIn(M.ym);
+  h+='<section class="card"><h2>Mileage log, '+mlabel(M.ym)+'</h2><p class="small muted" style="margin:0 0 10px">Non-working days are shaded and left blank. Yellow days are holiday, sickness, training, bank holiday or office. Dashed days need your attention.</p><div class="cal">';
+  DOW.forEach(function(d){h+='<div class="h">'+d+'</div>';});
+  var first=(new Date(M.ym+'-01T12:00:00').getDay()+6)%7;
+  for(var i=0;i<first;i++)h+='<div class="c nil"></div>';
+  var gaps=gapDays(),t=todayIso();
+  for(var d=1;d<=nd;d++){
+    var iso=M.ym+'-'+pad(d),info=dayInfo(iso),fut=iso>=t,cls='c',body='';
+    if(info.t==='x')cls+=' we';
+    else if(info.t==='away'||info.t==='office'){cls+=' away';body='<span>'+info.l+'</span>';}
+    else if(c.byDay[iso])body='<span class="num"><b>'+mi(c.byDay[iso])+'</b></span>';
+    else if(fut)cls+=' fut';
+    else if(gaps.indexOf(iso)>-1){cls+=' gap';body='<span>none</span>';}
+    h+='<div class="'+cls+'"><b>'+d+'</b>'+body+'</div>';
+  }
+  var oe=odoStartEff();
+  h+='</div><div class="lines" style="margin-top:10px"><div class="ln"><span>Business miles</span><b class="num">'+mi(c.biz)+'</b></div><div class="ln"><span>Personal miles</span><b class="num">'+mi(c.per)+'</b></div>'
+    +'<div class="ln"><span>Days away, bank holidays and office days</span><b class="num">'+awayDays()+'</b></div>'
+    +'<div class="ln"><span>Odometer, start of month</span><span class="row"><b class="num">'+(oe===null?'not set':mi(oe))+'</b><button class="btn ghost sm" data-act="odo">'+(oe===null?'Add':'Change')+'</button></span></div>'
+    +(oe!==null?'<div class="ln"><span>Odometer, end of month</span><b class="num">'+mi(oe+c.biz+c.per)+'</b></div>':'')+'</div></section>';
+  h+='<section class="card"><h2>Expenses sheet</h2><div class="lines">';
+  P.vehicles.forEach(function(x){var bv=c.byVeh[x.id];if(bv&&bv.miles>0&&otherRate(x.type)+(x.type==='car'?1:0)>0)h+='<div class="ln"><span>Mileage, '+esc(x.name)+'<br><span class="small muted">'+mi(bv.miles)+' miles</span></span><b class="num">'+gbp(bv.amt)+'</b></div>';});
+  M.receipts.forEach(function(r){if(counts(r))h+='<div class="ln"><span>'+esc(r.cat)+'<br><span class="small muted">'+dlabel(r.date)+', '+esc(r.supplier)+(r.desc?' · '+esc(r.desc):'')+'</span></span><b class="num">'+gbp(r.amount)+'</b></div>';});
+  P.standing.forEach(function(s){
+    h+='<div class="ln"><label class="row grow" style="gap:8px"><input type="checkbox" class="stOn" data-sid="'+esc(s.id)+'"'+(s.enabled?' checked':'')+' style="width:22px;height:22px"><span>'+esc(s.label)+'<br><span class="small muted">Regular monthly line</span></span></label>'
+      +'<input class="stAmt" data-sid="'+esc(s.id)+'" type="number" inputmode="decimal" step="0.01" min="0" value="'+Number(s.amount).toFixed(2)+'" aria-label="'+esc(s.label)+' amount" style="width:96px;min-height:44px;text-align:right;border:1.5px solid var(--line);border-radius:10px;padding:0 8px;background:var(--ground)"></div>';
+  });
+  h+='<div class="ln"><span class="tot">Total on the expenses sheet</span><span class="tot num" id="grand">'+gbp(c.exp)+'</span></div></div>';
+  var fl=M.receipts.filter(function(r){return r.cat==='Fuel'&&r.claim!==false&&isFuelOnSheet(r);});
+  if(fl.length)h+='<p class="note" style="margin-top:8px">'+fl.length+' fuel receipt'+(fl.length>1?'s':'')+' go on the fuel sheet by litres, not as money lines.</p>';
+  h+='</section>';
+  var np=M.receipts.filter(function(r){return r.photo&&r.claim!==false;}).length;
+  h+='<section class="card"><h2>Month pack</h2><div class="lines"><div class="ln"><span>Mileage log</span><span class="pill">Excel, company template</span></div><div class="ln"><span>Expenses sheet</span><span class="pill">Excel, company template</span></div><div class="ln"><span>Receipt photos</span><span class="pill">'+np+' attached</span></div></div>'
+    +'<button class="btn block" style="margin-top:10px" data-act="pack">Download the month pack (zip)</button>'
+    +'<div class="row" style="margin-top:8px"><button class="btn ghost grow sm" data-act="xlsMileage">Mileage log only</button><button class="btn ghost grow sm" data-act="xlsExpense">Expenses only</button></div></section>';
+  var canSub=!ck.length&&!(SUB&&SUB.status==='approved');
+  h+='<section class="card"><h2>Send to your manager</h2>';
+  if(SUB&&SUB.status==='approved')h+='<div class="ok">Approved. Nothing more to do this month.</div>';
+  else if(ck.length)h+='<div class="check" style="margin:0 0 10px"><p><strong>'+ck.length+' thing'+(ck.length>1?'s':'')+' to check first.</strong> Fix them and you can submit.</p></div><button class="btn block" data-act="tab" data-t="month">Go to the checks</button>';
+  else h+='<div class="ok" style="margin:0 0 10px">Ready. Nothing missing, nothing doubled up.</div><button class="btn mark block" data-act="submit">'+(SUB?'Submit again':'Submit for approval')+'</button>';
+  h+='<p class="note" style="margin-top:8px">Your manager sees the totals, your flags and your expense lines. Send the downloaded pack to head office as you do now.</p></section>';
+  if(isManager())h+='<section class="card"><h2>Manager</h2><p class="small muted" style="margin:0 0 10px">See who has submitted for '+mlabel(M.ym)+'.</p><button class="btn ghost sm" data-act="mgr">Open the manager view</button></section>';
+  h+='<button class="btn ghost block" data-act="settings">Your details and settings</button><p class="sync" id="syncTxt">Online</p>';
+  return h;
+}
+
+/* ---------- manager ---------- */
+var MGR={ym:'',list:null,err:''};
+function mgrLoad(){
+  MGR={ym:VIEW.mgrYm,list:null,err:''};
+  fbDb.collection('copilot_submissions').where('ym','==',VIEW.mgrYm).get().then(function(snap){
+    if(MGR.ym!==VIEW.mgrYm)return;
+    MGR.list=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());});render();
+  },function(e){MGR.list=[];MGR.err=e.code==='permission-denied'?'Firebase is not set up for the manager view yet. The rules need adding.':'Could not load: '+(e.message||e.code);render();});
+}
+function stPill(m){
+  if(m.status==='approved')return '<span class="pill good">Approved</span>';
+  if(m.status==='returned')return '<span class="pill warn">Sent back</span>';
+  return '<span class="pill">Needs approval</span>';
+}
+function vMgr(){
+  var h='<div class="mgrbar"><span class="grow">Manager view</span><button class="btn ghost sm" data-act="mgrx">Back to my claim</button></div>';
+  h+='<div class="mbar"><button data-act="mprev" aria-label="Previous month">‹</button><b>'+mlabel(VIEW.mgrYm)+'</b><button data-act="mnext" aria-label="Next month">›</button></div>';
+  if(MGR.ym!==VIEW.mgrYm||MGR.list===null)return h+'<p class="small muted" role="status">Loading…</p>';
+  if(MGR.err)return h+'<div class="check"><p>'+esc(MGR.err)+'</p></div>';
+  var all=MGR.list,pend=all.filter(function(x){return x.status==='submitted';}),clean=pend.filter(function(x){return !(x.flags||[]).length;}),flagged=pend.filter(function(x){return (x.flags||[]).length;});
+  var tot=pend.reduce(function(a,x){return a+x.claim+x.exp;},0);
+  h+='<div class="sumrow"><div><b class="num">'+all.length+'</b><span>submitted</span></div><div><b class="num">'+gbp(tot)+'</b><span>waiting for you</span></div><div><b class="num">'+flagged.length+'</b><span>with flags</span></div></div>';
+  if(clean.length)h+='<button class="btn mark block" data-act="approveClean">Approve the '+clean.length+' clean claim'+(clean.length>1?'s':'')+'</button>';
+  else if(!pend.length)h+='<div class="ok">Nothing waiting for you.</div>';
+  var rank={submitted:0,returned:2,approved:3};
+  all.slice().sort(function(a,b){var ra=rank[a.status]+(a.status==='submitted'&&!(a.flags||[]).length?0.5:0),rb=rank[b.status]+(b.status==='submitted'&&!(b.flags||[]).length?0.5:0);return ra-rb;}).forEach(function(m){
+    h+='<button class="item tap" data-act="member" data-id="'+esc(m.id)+'"><div class="l1"><b>'+esc(m.name||m.email)+'</b><span class="amt">'+gbp(m.claim+m.exp)+'</span></div>'
+      +'<div class="row wrap"><span class="small muted grow">Region '+esc(m.region)+' · '+mi(m.biz)+' business miles</span>'+((m.flags||[]).length?'<span class="pill warn">'+m.flags.length+' flag'+(m.flags.length>1?'s':'')+'</span>':'')+stPill(m)+'</div></button>';
+  });
+  if(!all.length)h+='<p class="small muted">Nobody has submitted for this month yet.</p>';
+  return h;
+}
+function sheetMember(id){
+  var m=(MGR.list||[]).filter(function(x){return x.id===id;})[0];if(!m)return;
+  var h='<h2>'+esc(m.name||m.email)+'</h2><p class="small muted" style="margin:0">Region '+esc(m.region)+' · '+mlabel(m.ym)+' · '+stPill(m)+'</p>'
+    +'<div class="lines"><div class="ln"><span>Business miles</span><b class="num">'+mi(m.biz)+'</b></div><div class="ln"><span>Personal miles</span><b class="num">'+mi(m.per)+'</b></div><div class="ln"><span>Mileage claim</span><b class="num">'+gbp(m.claim)+'</b></div><div class="ln"><span>Expenses</span><b class="num">'+gbp(m.exp)+'</b></div><div class="ln"><span class="tot">Total</span><span class="tot num">'+gbp(m.claim+m.exp)+'</span></div></div>';
+  if((m.flags||[]).length)h+='<div class="check"><p><strong>'+m.flags.length+' thing'+(m.flags.length>1?'s':'')+' to look at</strong></p><ul class="flaglist">'+m.flags.map(function(f){return '<li>'+esc(f)+'</li>';}).join('')+'</ul></div>';
+  else h+='<div class="ok">No flags.</div>';
+  if((m.lines||[]).length)h+='<div class="lab">Expense lines</div><div class="lines">'+m.lines.map(function(l){return '<div class="ln"><span>'+esc(l.cat)+'<br><span class="small muted">'+esc(l.supplier)+(l.desc?' · '+esc(l.desc):'')+'</span></span><b class="num">'+gbp(l.amount)+'</b></div>';}).join('')+'</div>';
+  if(m.fuelCount)h+='<p class="note">'+m.fuelCount+' fuel receipt'+(m.fuelCount>1?'s':'')+' on the fuel sheet.</p>';
+  if(m.status==='returned'&&m.note)h+='<p class="small"><b>Your note:</b> '+esc(m.note)+'</p>';
+  if(m.status==='submitted'){
+    h+='<div class="field"><label for="rtNote">Note, needed if you send it back</label><textarea id="rtNote" rows="3" placeholder="e.g. Please add the missing receipt photos"></textarea></div><p class="err" id="rtErr" role="alert"></p>'
+      +'<div class="row"><button class="btn ghost" data-act="returnM" data-id="'+esc(m.id)+'">Send back</button><button class="btn grow" data-act="approveM" data-id="'+esc(m.id)+'">Approve '+gbp(m.claim+m.exp)+'</button></div>';
+  }else h+='<div class="row"><button class="btn ghost" data-act="close">Close</button><button class="btn ghost" data-act="undoM" data-id="'+esc(m.id)+'">Back to waiting</button></div>';
+  openSheet(h);
+}
+function decide(id,status,note){
+  var ref=fbDb.collection('copilot_submissions').doc(id);
+  return ref.update({status:status,note:note||'',decidedAt:new Date().toISOString(),decidedBy:U.email}).then(function(){
+    MGR.list.forEach(function(x){if(x.id===id){x.status=status;x.note=note||'';}});render();
+  },function(e){console.error(e);toast('Could not save that decision. '+(e.code==='permission-denied'?'The Firebase rules do not allow it yet.':''));throw e;});
+}
+
+/* ---------- render ---------- */
+function render(){
+  if(!U||!P||!M)return;
+  var m=$('main'),st=m.scrollTop,key=(VIEW.mode||VIEW.tab);
+  m.innerHTML=VIEW.mode==='mgr'?vMgr():({month:vMonth,trips:vTrips,receipts:vReceipts,report:vReport})[VIEW.tab]();
+  m.scrollTop=(render.last===key)?st:0;render.last=key;
+  var n=checks().length,T=[['month','Month'],['trips','Trips'],['receipts','Receipts'],['report','Report']],t='';
+  T.forEach(function(x){t+='<button data-act="tab" data-t="'+x[0]+'"'+(VIEW.tab===x[0]?' aria-current="page"':'')+'>'+ico(x[0])+x[1]+(x[0]==='month'&&n?'<span class="badge" aria-label="'+n+' to check">'+n+'</span>':'')+'</button>';});
+  $('tabs').innerHTML=VIEW.mode==='mgr'?'':t;$('tabs').style.display=VIEW.mode==='mgr'?'none':'';
+  var av=actV(),c=calc();
+  if(VIEW.mode==='mgr'){$('vchip').innerHTML='<span class="vn">Manager</span>';}
+  else $('vchip').innerHTML='<span class="vn">'+esc(av.name)+'</span> <b>'+(c.rate>0?Math.round(c.rate*100)+'p':'no rate')+'</b>';
+}
+
+/* ---------- sheets ---------- */
+var sheetLocked=false;
+function openSheet(html){$('panel').innerHTML=html;$('sheet').classList.add('open');$('panel').scrollTop=0;}
+function closeSheet(){if(sheetLocked)return;$('sheet').classList.remove('open');rc=null;}
+function vehSel(id,cur){
+  if(P.vehicles.length<2)return '';
+  cur=cur||P.active;
+  return '<div class="field"><label for="'+id+'">Vehicle</label><select id="'+id+'">'+P.vehicles.map(function(x){return '<option value="'+x.id+'"'+(x.id===cur?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select></div>';
+}
+function vehOpt(x,name,checked){return '<label class="opt"><input type="radio" name="'+name+'" value="'+x+'"'+(checked?' checked':'')+'><span style="border-radius:14px;padding:8px 14px;flex-direction:column;align-items:flex-start;justify-content:center">';}
+function fuelOpts(cur){return ['Petrol','Diesel','Electric','Hybrid'].map(function(f){return '<option'+(cur===f?' selected':'')+'>'+f+'</option>';}).join('');}
+function regionOpts(cur){return [1,2,3,4,5].map(function(r){return '<option value="'+r+'"'+(Number(cur)===r?' selected':'')+'>Region '+r+'</option>';}).join('');}
+function vehTypeOpts(cur){return Object.keys(VEH).map(function(k){return '<option value="'+k+'"'+(cur===k?' selected':'')+'>'+VEH[k].name+'</option>';}).join('');}
+
+function sheetSetup(){
+  var v=P.vehicles[0];
+  sheetLocked=true;
+  openSheet('<h2>Welcome. Set up in one minute</h2><p class="small muted" style="margin:0">This goes on your reports. You can change it later.</p>'
+    +'<div class="field"><label for="suName">Your name</label><input id="suName" autocomplete="name" value="'+esc(P.name)+'"></div>'
+    +'<div class="row"><div class="field grow"><label for="suRegion">Region</label><select id="suRegion">'+regionOpts(P.region)+'</select></div><div class="field grow"><label for="suMarket">Market</label><input id="suMarket" value="'+esc(P.market)+'"></div></div>'
+    +'<div class="field"><label for="suPc">Home postcode</label><input id="suPc" autocapitalize="characters" value="'+esc(P.homePostcode)+'"></div>'
+    +'<div class="field"><label for="suVt">What do you drive for work?</label><select id="suVt">'+vehTypeOpts(v.type)+'</select></div>'
+    +'<div class="row"><div class="field grow"><label for="suReg">Registration</label><input id="suReg" autocapitalize="characters" value="'+esc(v.reg||'')+'"></div><div class="field grow"><label for="suEng">Engine size, cc</label><input id="suEng" inputmode="numeric" value="'+esc(v.engine||'')+'"></div></div>'
+    +'<div class="field"><label for="suFuel">Fuel</label><select id="suFuel">'+fuelOpts(v.fuelType||'Petrol')+'</select></div>'
+    +'<div class="field"><label for="suOdo">Odometer reading at the start of this month</label><input id="suOdo" type="number" inputmode="decimal" min="0" placeholder="Optional now, needed for the mileage log"></div>'
+    +'<div class="field"><label for="suYtd">Own car only: business miles since 6 April before today</label><input id="suYtd" type="number" inputmode="decimal" min="0" placeholder="Leave blank if you drive a company car"></div>'
+    +'<p class="err" id="suErr" role="alert"></p><button class="btn block" data-act="saveSetup">Start</button>');
+}
+function readProfile(pre){
+  P.name=$(pre+'Name').value.trim();P.region=+$(pre+'Region').value||1;P.market=$(pre+'Market').value.trim();P.homePostcode=$(pre+'Pc').value.trim().toUpperCase();
+}
+function sheetTrip(date,pre,id){
+  pre=pre||{};var ed=id?M.trips.filter(function(x){return x.id===+id;})[0]:null;
+  if(ed)pre={from:ed.from,to:ed.to,visited:ed.visited||'',miles:ed.miles,purpose:ed.purpose,vid:ed.vid,kind:ed.kind};
+  var h='<h2>'+(ed?'Edit trip':'Add a trip')+'</h2>',rj=recentJourneys();
+  if(rj.length&&!ed){h+='<div class="lab">Your usual journeys</div><div class="opts">';rj.forEach(function(j,i){h+='<button class="chipbtn" data-act="journey" data-i="'+i+'">'+esc(j.from)+' → '+esc(j.to.split(',')[0])+'</button>';});h+='</div>';}
+  h+='<div class="field"><label for="tDate">Date</label><input id="tDate" type="date" value="'+(ed?ed.date:(date||todayIso()))+'"></div>'
+    +'<div class="field"><label for="tFrom">From</label><input id="tFrom" value="'+esc(pre.from||P.homePostcode||'Home')+'"></div>'
+    +'<div class="field"><label for="tTo">To</label><input id="tTo" value="'+esc(pre.to||'')+'" placeholder="Where did you go?"></div>'
+    +'<div class="field"><label for="tVis">Postcodes visited, optional</label><input id="tVis" value="'+esc(pre.visited||'')+'" placeholder="Goes in the Postcodes Visited column"></div>'
+    +'<div class="row"><button class="btn ghost sm" data-act="swap">Swap for the return</button></div>'
+    +'<div class="field"><label for="tMiles">Miles</label><input id="tMiles" type="number" inputmode="decimal" step="0.1" min="0" value="'+(pre.miles||'')+'"></div>'
+    +'<div class="field"><label for="tPurpose">Reason</label><select id="tPurpose">'+PURPOSES.map(function(p){return '<option'+(pre.purpose===p?' selected':'')+'>'+p+'</option>';}).join('')+'</select></div>'
+    +vehSel('tVeh',pre.vid)+'<div class="lab">Trip type</div><div class="opts"><label class="opt"><input type="radio" name="tKind" value="b"'+(pre.kind!=='p'?' checked':'')+'><span>Business</span></label><label class="opt"><input type="radio" name="tKind" value="p"'+(pre.kind==='p'?' checked':'')+'><span>Personal</span></label></div>'
+    +'<p class="err" id="tErr" role="alert"></p>'
+    +'<div class="row"><button class="btn ghost" data-act="close">Cancel</button>'+(ed?'<button class="btn ghost" data-act="delTrip" data-id="'+ed.id+'">Delete</button>':'')+'<button class="btn grow" data-act="saveTrip" data-id="'+(ed?ed.id:'')+'">Save trip</button></div>';
+  openSheet(h);
+}
+function sheetReceipt(){
+  var h='<h2>'+(rc&&rc.editId?'Edit receipt':rc&&rc.manual?'Add an expense':'Add a receipt')+'</h2>';
+  if(!rc||rc.stage==='pick'){
+    h+='<p class="small muted" style="margin:0">Take a photo of the receipt, or choose one from your phone. Then type in the details.</p>'
+      +'<button class="btn mark block" data-act="pickImg">Take or choose a photo</button>'
+      +'<button class="btn ghost block" data-act="manual">No photo, add it by hand</button><button class="btn ghost" data-act="close">Cancel</button>';
+  }else if(rc.stage==='reading'){
+    h+='<p class="small" style="margin:0" role="status">Getting your photo ready…</p>';
+  }else{
+    var pic=rc.img?'<div class="receipt-img"><img src="'+rc.img+'" alt="Your receipt photo"></div>':'';
+    h+=pic+(rc.editId?'<button class="btn ghost sm" data-act="addPhoto" data-id="'+rc.editId+'">'+(rc.img?'Replace photo':'Add photo')+'</button>':'')
+      +'<div class="field"><label for="rcSup">Supplier</label><input id="rcSup" value="'+esc(rc.supplier)+'"></div>'
+      +'<div class="row"><div class="field grow"><label for="rcAmt">Amount, £</label><input id="rcAmt" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(rc.amount)+'"></div>'
+      +'<div class="field grow"><label for="rcDate">Date</label><input id="rcDate" type="date" value="'+rc.date+'"></div></div>'
+      +'<div class="lab">Category</div><div class="opts">'+CATS.map(function(c){return '<label class="opt"><input type="radio" name="rcCat" value="'+c+'"'+(rc.cat===c?' checked':'')+'><span>'+c+'</span></label>';}).join('')+'</div>'
+      +'<p class="note" id="rcHint"></p><div class="opts" id="rcQuick"></div>'
+      +'<div id="rcFuel" style="display:none"><div class="row"><div class="field grow"><label for="rcLit">Litres</label><input id="rcLit" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(rc.litres||'')+'"></div><div class="field grow"><label for="rcInv">Receipt number</label><input id="rcInv" value="'+esc(rc.invoice||'')+'"></div></div></div>'
+      +'<div class="field"><label for="rcDesc" id="rcDescLab">Details, optional</label><input id="rcDesc" value="'+esc(rc.desc||'')+'"></div>'
+      +vehSel('rcVeh',rc.vid)+'<label class="row small" style="min-height:44px"><input type="checkbox" id="rcPen"'+(rc.pen?' checked':'')+' style="width:22px;height:22px"> This is a fine or penalty charge. Fines are not claimable.</label>'
+      +'<p class="err" id="rErr" role="alert"></p>'
+      +'<div class="row"><button class="btn ghost" data-act="close">Cancel</button>'+(rc.editId?'<button class="btn ghost" data-act="delReceipt" data-id="'+rc.editId+'">Delete</button>':'')+'<button class="btn grow" data-act="saveReceipt">Save receipt</button></div>';
+  }
+  openSheet(h);
+  if(rc&&rc.stage==='confirm')catUI(rc.cat);
+}
+function catUI(cat){
+  var i=CATINFO[cat]||{},h=$('rcHint'),l=$('rcDescLab'),d=$('rcDesc'),q=$('rcQuick'),f=$('rcFuel');
+  if(!h)return;
+  h.textContent=i.hint||'';l.textContent=i.need?'Details (needed)':'Details, optional';d.placeholder=i.ph||'Anything your employer should know';
+  q.innerHTML=(cat==='Working from home')?'<button class="chipbtn" data-act="amt" data-v="6.00">One week, £6.00</button><button class="chipbtn" data-act="amt" data-v="26.00">One month, £26.00</button>':'';
+  f.style.display=(cat==='Fuel')?'block':'none';
+}
+function sheetVehicle(id){
+  var x=id?vehById(+id):{type:'company',name:'',reg:'',engine:'',fuelType:'Petrol'},isNew=!id;
+  openSheet('<h2>'+(isNew?'Add a vehicle':'Edit vehicle')+'</h2><div class="field"><label for="vType">Type</label><select id="vType">'+vehTypeOpts(x.type)+'</select></div>'
+    +'<p class="note" id="vNote"></p>'
+    +'<div class="field"><label for="vName">Name</label><input id="vName" value="'+esc(x.name)+'" placeholder="For example, Hire Ford Focus"></div>'
+    +'<div class="row"><div class="field grow"><label for="vReg">Registration</label><input id="vReg" value="'+esc(x.reg||'')+'" autocapitalize="characters"></div><div class="field grow"><label for="vEng">Engine size, cc</label><input id="vEng" inputmode="numeric" value="'+esc(x.engine||'')+'"></div></div>'
+    +'<div class="field"><label for="vFuel">Fuel</label><select id="vFuel">'+fuelOpts(x.fuelType||'Petrol')+'</select></div>'
+    +'<p class="err" id="vErr" role="alert"></p>'
+    +'<div class="row"><button class="btn ghost" data-act="settings">Back</button>'+((isNew||P.vehicles.length<2)?'':'<button class="btn ghost" data-act="delVeh" data-id="'+x.id+'">Remove</button>')+'<button class="btn grow" data-act="saveVeh" data-id="'+(isNew?'':x.id)+'">Save</button></div>');
+  $('vNote').textContent=VEH[x.type].note;
+}
+function sheetPickVeh(id){
+  var r=M.receipts.filter(function(x){return x.id===id;})[0],cur=vehById(r.vid).id;
+  var h='<h2>Which vehicle?</h2><p class="small muted" style="margin:0">'+esc(r.supplier)+', '+gbp(r.amount)+'</p><div class="opts" style="flex-direction:column;align-items:stretch">';
+  P.vehicles.forEach(function(x){h+=vehOpt(x.id,'pv',x.id===cur)+'<b>'+esc(x.name)+'</b><span class="small muted" style="font-weight:400">'+esc(VEH[x.type].name)+'</span></span></label>';});
+  h+='</div><div class="row"><button class="btn ghost" data-act="close">Cancel</button><button class="btn grow" data-act="savePick" data-id="'+id+'">Save</button></div>';
+  openSheet(h);
+}
+function sheetToll(){
+  var h='<h2>Add a toll or charge</h2><div class="lab">Easy to miss</div><div class="opts">';
+  TOLLS.forEach(function(t,i){h+='<button class="chipbtn" data-act="tollChip" data-i="'+i+'">'+esc(t[0].split(',')[0])+'</button>';});
+  h+='</div><p class="small" id="tlHint" aria-live="polite" style="margin:0"></p>'
+    +'<div class="field"><label for="tlSup">What was it?</label><input id="tlSup" placeholder="For example, M6 Toll"></div>'
+    +'<div class="row"><div class="field grow"><label for="tlAmt">Amount, £</label><input id="tlAmt" type="number" inputmode="decimal" step="0.01" min="0"></div><div class="field grow"><label for="tlDate">Date</label><input id="tlDate" type="date" value="'+todayIso()+'"></div></div>'
+    +vehSel('tlVeh')+'<label class="row small" style="min-height:44px"><input type="checkbox" id="tlPen" style="width:22px;height:22px"> This is a fine or penalty charge</label>'
+    +'<p class="note">Fines and penalty charges are not claimable, so they are saved as not claimed. Paid online? Add a screenshot of the confirmation email from the Month tab checks.</p>'
+    +'<p class="err" id="tlErr" role="alert"></p><div class="row"><button class="btn ghost" data-act="close">Cancel</button><button class="btn grow" data-act="saveToll">Save</button></div>';
+  openSheet(h);
+}
+function sheetSettings(){
+  var v=P.vehicles[0],ty=tyOf(todayIso()),hasCar=P.vehicles.some(function(x){return x.type==='car';});
+  var h='<h2>Your details</h2><div class="field"><label for="stName">Name</label><input id="stName" value="'+esc(P.name)+'"></div>'
+    +'<div class="row"><div class="field grow"><label for="stRegion">Region</label><select id="stRegion">'+regionOpts(P.region)+'</select></div><div class="field grow"><label for="stMarket">Market</label><input id="stMarket" value="'+esc(P.market)+'"></div></div>'
+    +'<div class="field"><label for="stPc">Home postcode</label><input id="stPc" autocapitalize="characters" value="'+esc(P.homePostcode)+'"></div>'
+    +'<div class="lab">Vehicles, using today</div><div class="opts" style="flex-direction:column;align-items:stretch">';
+  P.vehicles.forEach(function(x){
+    h+='<div class="row">'+vehOpt(x.id,'veh',P.active===x.id).replace('<label class="opt">','<label class="opt grow">')+'<b>'+esc(x.name)+(x.reg?' · '+esc(x.reg):'')+'</b><span class="small muted" style="font-weight:400">'+esc(VEH[x.type].name)+'</span></span></label>'
+      +'<button class="btn ghost sm" data-act="editVeh" data-id="'+x.id+'" aria-label="Edit '+esc(x.name)+'">Edit</button></div>';
+  });
+  h+='</div><button class="chipbtn" data-act="addVeh">Add a vehicle, hire car or bike</button><p class="note">'+esc(VEH[actV().type].note)+'</p>'
+    +'<div class="lab">Your usual week</div><div class="wk">';
+  for(var i=0;i<7;i++){h+='<div class="field"><label for="wk'+i+'">'+DOW[i]+'</label><select id="wk'+i+'"><option value="d"'+(P.week[i]==='d'?' selected':'')+'>Out driving</option><option value="o"'+(P.week[i]==='o'?' selected':'')+'>Office, no driving</option><option value="x"'+(P.week[i]==='x'?' selected':'')+'>Not working</option></select></div>';}
+  h+='</div><p class="note">Days you do not work are left blank. Office days are never flagged for missing trips.</p>';
+  if(hasCar)h+='<div class="field"><label for="ytdIn">Own car: business miles in the '+ty+'/'+String(ty+1).slice(2)+' tax year before you started using this app</label><input id="ytdIn" type="number" inputmode="decimal" step="1" min="0" value="'+(Number(P.ytdOpen[ty])||0)+'"></div>';
+  h+='<div class="lab">Regular monthly lines</div>';
+  P.standing.forEach(function(s,i){h+='<div class="row"><div class="field grow"><label for="sl'+i+'">Name</label><input id="sl'+i+'" value="'+esc(s.label)+'"></div><button class="btn ghost sm" data-act="delStanding" data-i="'+i+'" aria-label="Remove '+esc(s.label)+'">Remove</button></div>';});
+  h+='<button class="chipbtn" data-act="addStanding">Add a regular monthly line</button><p class="note">Amounts and on or off are set on the Report tab.</p>'
+    +'<p class="note">Signed in as '+esc(U.email)+'.</p><div class="row"><button class="btn ghost" data-act="signOut">Sign out</button><button class="btn grow" data-act="saveSettings">Done</button></div>';
+  openSheet(h);
+}
+function readSettings(){
+  if($('stName')){readProfile('st');}
+  var sel=document.querySelector('input[name=veh]:checked');if(sel)P.active=+sel.value;
+  for(var i=0;i<7;i++){var e=$('wk'+i);if(e)P.week[i]=e.value;}
+  var yi=$('ytdIn');if(yi){var y=parseFloat(yi.value);if(y>=0)P.ytdOpen[tyOf(todayIso())]=y;}
+  P.standing.forEach(function(s,i){var e=$('sl'+i);if(e&&e.value.trim())s.label=e.value.trim();});
+}
+function sheetAbsence(date,ab){
+  var f=ab?ab.from:(date||todayIso()),t=ab?ab.to:f;
+  openSheet('<h2>'+(ab?'Change time away':'Plan time away')+'</h2>'+(ab?'<p class="small muted" style="margin:0">Back early? Move the end date earlier. Away for longer? Move it later. Plans changed? Remove it.</p>':'')
+    +'<div class="lab">What kind?</div><div class="opts">'+ABS_TYPES.map(function(x,i){return '<label class="opt"><input type="radio" name="aType" value="'+x+'"'+((ab?ab.type===x:i===0)?' checked':'')+'><span>'+x+'</span></label>';}).join('')+'</div>'
+    +'<div class="row"><div class="field grow"><label for="aFrom">From</label><input id="aFrom" type="date" value="'+f+'"></div><div class="field grow"><label for="aTo">To</label><input id="aTo" type="date" value="'+t+'"></div></div>'
+    +'<p class="small" id="aCount" aria-live="polite" style="margin:0"></p><p class="note">Weekends, days you do not work and bank holidays are skipped for you.</p><p class="err" id="aErr" role="alert"></p>'
+    +'<div class="row"><button class="btn ghost" data-act="close">Cancel</button>'+(ab?'<button class="btn ghost" data-act="delAbs" data-id="'+ab.id+'">Remove</button>':'')+'<button class="btn grow" data-act="saveAbs" data-id="'+(ab?ab.id:'')+'">Save</button></div>');
+  updAbs();
+}
+function updAbs(){var f=$('aFrom').value,t=$('aTo').value,e=$('aCount');if(!f||!t||t<f){e.textContent='';return;}var n=workingDays(f,t);e.textContent=n+' working day'+(n===1?'':'s')+' covered';}
+function sheetOdo(){
+  var oe=odoStartEff();
+  openSheet('<h2>Odometer at the start of '+mlabel(M.ym)+'</h2><p class="small muted" style="margin:0">The reading on the dashboard on the first day of the month. Next month starts from this month\'s end by itself.</p>'
+    +'<div class="field"><label for="odoIn">Miles on the clock</label><input id="odoIn" type="number" inputmode="decimal" min="0" value="'+(oe===null?'':oe)+'"></div>'
+    +'<div class="row"><button class="btn ghost" data-act="close">Cancel</button><button class="btn grow" data-act="saveOdo">Save</button></div>');
+}
+
+/* ---------- photos ---------- */
+function compress(file){
+  return new Promise(function(res,rej){
+    var img=new Image(),u=URL.createObjectURL(file);
+    img.onload=function(){var s=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(b){b?res(b):rej(new Error('no blob'));},'image/jpeg',0.8);};
+    img.onerror=function(){rej(new Error('Could not read that photo'));};img.src=u;
+  });
+}
+function uploadPhoto(id,blob){
+  var ref=fbStorage.ref('users/'+U.uid+'/receipts/cp_'+id+'.jpg');
+  return ref.put(blob,{contentType:'image/jpeg'}).then(function(){return ref.getDownloadURL();});
+}
+function attachPhoto(id,blob){
+  toast('Saving photo…');
+  return uploadPhoto(id,blob).then(function(url){
+    findReceipt(id,function(r,m){r.photo=true;r.url=url;touch(m.ym);});
+    saveSoon();render();toast('Photo saved');
+  },function(e){console.error(e);toast('Photo did not save. Check your signal and add it again from the receipt.');});
+}
+function findReceipt(id,fn){Object.keys(CACHE).forEach(function(k){CACHE[k].receipts.forEach(function(r){if(r.id===+id)fn(r,CACHE[k]);});});}
+function touch(ym){DIRTY[ym]=1;}
+function monthFor(date){var ym=ymOf(date);var m=CACHE[ym]||(CACHE[ym]=newMonth(ym));m.trips=m.trips||[];m.receipts=m.receipts||[];m.dismissed=m.dismissed||{};return m;}
+function placeEntry(list,rec,oldId){
+  /* remove any old copy from whichever month holds it, then add to the month the date belongs to */
+  Object.keys(CACHE).forEach(function(k){var a=CACHE[k][list],n=a.length;CACHE[k][list]=a.filter(function(x){return x.id!==oldId;});if(CACHE[k][list].length!==n)touch(k);});
+  var m=monthFor(rec.date);m[list].push(rec);touch(m.ym);
+}
+
+/* ---------- exports ---------- */
+function vehiclesUsed(data){return data.vu;}
+function saveBlob(buf,fname,type){
+  var blob=buf instanceof Blob?buf:new Blob([buf],{type:type||'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  var url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=fname;document.body.appendChild(a);a.click();document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(url);},4000);
+}
+function legacyData(){
+  var ym=M.ym,y=+ym.slice(0,4),mo=+ym.slice(5)-1,mileage=[],used={};
+  var byDate={};
+  M.trips.slice().sort(function(a,b){return a.id-b.id;}).forEach(function(t){(byDate[t.date]=byDate[t.date]||[]).push(t);});
+  function homeFix(x){return (x==='Home'&&P.homePostcode)?P.homePostcode:x;}
+  Object.keys(byDate).sort().forEach(function(date){
+    var ts=byDate[date],regs=[],visited=[],biz=0,pers=0;
+    ts.forEach(function(t){
+      var v=vehOf(t);used[v.id]=v;if(v.reg&&regs.indexOf(v.reg)<0)regs.push(v.reg);
+      if(t.kind==='b')biz+=t.miles;else pers+=t.miles;
+      var vis=(t.visited||homeFix(t.to)).toUpperCase();
+      if(vis&&vis!==(P.homePostcode||'HOME').toUpperCase()&&vis!=='HOME'&&visited.indexOf(vis)<0)visited.push(vis);
+    });
+    mileage.push({date:date,office:'N',start:homeFix(ts[0].from).toUpperCase(),end:homeFix(ts[ts.length-1].to).toUpperCase(),postcodes:visited.join(' / '),biz:Math.round(biz*10)/10,pers:Math.round(pers*10)/10,vehicle:regs.join(' / '),notes:''});
+  });
+  for(var d=1;d<=daysIn(ym);d++){
+    var iso=ym+'-'+pad(d),dow=new Date(iso+'T12:00:00').getDay();
+    if(dow===0||dow===6||hasTrip(iso))continue;
+    var info=dayInfo(iso);
+    if(info.t==='away')mileage.push({date:iso,office:'N',start:'',end:'',postcodes:'',biz:0,pers:0,vehicle:'',notes:BH.indexOf(iso)>-1?'Bank holiday':(info.type||'Away')});
+    else if(info.t==='office')mileage.push({date:iso,office:'Y',start:'',end:'',postcodes:'',biz:0,pers:0,vehicle:'',notes:'Office'});
+    else if(info.t==='x')mileage.push({date:iso,office:'N',start:'',end:'',postcodes:'',biz:0,pers:0,vehicle:'',notes:'Not working'});
+  }
+  var uv=Object.keys(used).map(function(k){return used[k];});if(!uv.length)uv=[actV()];
+  function uniq(k){return uv.map(function(v){return v[k];}).filter(Boolean).filter(function(x,i,a){return a.indexOf(x)===i;}).join(' / ');}
+  var oe=odoStartEff();
+  return {
+    meta:{name:P.name,region:P.region,month:MONTH_NAMES[mo],year:y},
+    vu:{reg:uniq('reg'),engine:uniq('engine'),fuelType:uniq('fuelType')},
+    mileage:mileage,
+    expenses:M.receipts.filter(counts).map(function(r){return {date:r.date,notes:r.cat+': '+r.supplier+(r.desc?' ('+r.desc+')':''),total:r.amount};}),
+    fuel:M.receipts.filter(function(r){return r.cat==='Fuel'&&r.claim!==false&&isFuelOnSheet(r);}).map(function(r){return {date:r.date,invoice:r.invoice||'',litres:r.litres||0,price:r.amount};}),
+    odo:{start:oe===null?'':oe},
+    standingCharges:P.standing
+  };
+}
+var XLSX_DATA_FIRST_ROW = 7;
+var XLSX_DATA_LAST_ROW = 34; // matches the template's SUM(G7:G34) formula — don't write past this
+
+function excelSafeDate(isoDateStr){
+  // ExcelJS reads a JS Date's UTC calendar day when writing it out, so
+  // building the date from local time (e.g. British Summer Time, UTC+1)
+  // silently rolls it back a day. Build directly in UTC so the day shown
+  // in the spreadsheet always matches the calendar day intended.
+  var [y,m,d] = isoDateStr.split('-').map(Number);
+  return new Date(Date.UTC(y, m-1, d));
+}
+
+async function buildExpenseReportBuffer(data, range){
+  var resp = await fetch('./expense_template.xlsx');
+  if(!resp.ok) throw new Error('Template file not found (HTTP ' + resp.status + ')');
+  var buf = await resp.arrayBuffer();
+  var workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buf);
+  var ws = workbook.worksheets[0];
+
+  // Only .value is touched below — never .style — so every colour, border
+  // and font already in the template carries straight through untouched.
+  ws.getCell('C2').value = data.meta.name;
+  ws.getCell('C3').value = data.meta.region || 1;
+  let monthName, headerYear;
+  if(range){
+    var [ry, rm] = range.start.split('-').map(Number);
+    monthName = MONTH_NAMES[rm-1]; headerYear = ry;
+  } else {
+    monthName = data.meta.month; headerYear = data.meta.year;
+  }
+  var monthShort = (monthName || '').slice(0,3).toUpperCase();
+  var yearShort = String(headerYear || '').slice(-2);
+  ws.getCell('L2').value = monthShort + ' ' + yearShort;
+
+  // Clear the full data range first — the base file may carry old data in
+  // rows we're not about to write to this time (e.g. fewer entries than
+  // last time filled), so blank the whole block before writing fresh.
+  for(let r = XLSX_DATA_FIRST_ROW; r <= XLSX_DATA_LAST_ROW; r++){
+    ['A','B','C','E','F','G'].forEach(col => { ws.getCell(col+r).value = null; });
+  }
+
+  // Fuel receipts — Date / Receipt No. / Litres (A:C, rows 7-34)
+  var maxRows = XLSX_DATA_LAST_ROW - XLSX_DATA_FIRST_ROW + 1;
+  var fuelRows = data.fuel.slice().sort((a,b)=>a.date.localeCompare(b.date));
+  var fuelOverflow = fuelRows.length > maxRows;
+  fuelRows.slice(0, maxRows).forEach((e, i)=>{
+    var r = XLSX_DATA_FIRST_ROW + i;
+    var dateCell = ws.getCell('A'+r);
+    dateCell.value = excelSafeDate(e.date);
+    if(!dateCell.numFmt) dateCell.numFmt = 'd-mmm';
+    ws.getCell('B'+r).value = e.invoice || '';
+    ws.getCell('C'+r).value = e.litres;
+  });
+
+  // Expense items — Date(month text) / Description / Total (E:G, rows 7-34)
+  // Matches the template's own convention: this column carries the month
+  // name, not the specific day (see "May" against "Home Allowance").
+  var monthLabel = monthShort.charAt(0) + monthShort.slice(1).toLowerCase();
+  var expenseRows = [];
+  data.expenses.slice().sort((a,b)=>a.date.localeCompare(b.date)).forEach(e=>{
+    expenseRows.push({ desc: e.notes, amt: e.total });
+  });
+  (data.standingCharges||[]).filter(c=>c.enabled).forEach(c=>{
+    expenseRows.push({ desc: c.label, amt: c.amount });
+  });
+  var expenseOverflow = expenseRows.length > maxRows;
+  expenseRows.slice(0, maxRows).forEach((e, i)=>{
+    var r = XLSX_DATA_FIRST_ROW + i;
+    ws.getCell('E'+r).value = monthLabel;
+    ws.getCell('F'+r).value = e.desc || '';
+    var amtCell = ws.getCell('G'+r);
+    amtCell.value = Math.round(e.amt*100)/100;
+    if(!amtCell.numFmt) amtCell.numFmt = '0.00';
+  });
+  // G35's "=SUM(G7:G34)" formula is never touched.
+
+  var outBuf = await workbook.xlsx.writeBuffer();
+  var fname = `expense_report_${(data.meta.name||'bdm').replace(/\s+/g,'_')}_${monthName}_${headerYear}.xlsx`;
+  return { buffer: outBuf, overflow: fuelOverflow || expenseOverflow, fname };
+}
+
+
+var MILEAGE_FIRST_ROW = 7;
+var MILEAGE_LAST_ROW = 44; // matches the template's SUM(F7:F44) etc formulas
+
+function daysInMonth(year, monthIndex){ return new Date(year, monthIndex+1, 0).getDate(); }
+
+async function buildMileageReportBuffer(data, range){
+  let monthName, year;
+  if(range){
+    var [ry, rm] = range.start.split('-').map(Number);
+    monthName = MONTH_NAMES[rm-1]; year = ry;
+  } else {
+    monthName = (data.meta.month || '').trim(); year = data.meta.year;
+  }
+  var monthIndex = MONTH_NAMES.indexOf(monthName);
+  if(monthIndex === -1){
+    throw new Error('Could not work out the month — check header details');
+  }
+  var resp = await fetch('./monthly_mileage_template.xlsx');
+  if(!resp.ok) throw new Error('Template file not found (HTTP ' + resp.status + ')');
+  var buf = await resp.arrayBuffer();
+  var workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buf);
+  var ws = workbook.worksheets[0];
+
+  ws.getCell('B3').value = data.meta.name;
+  var monthCell = ws.getCell('E3');
+  monthCell.value = new Date(Date.UTC(year, monthIndex, 1));
+  monthCell.numFmt = 'mmm-yy';
+  var vu = vehiclesUsed(data);
+  ws.getCell('B4').value = vu.reg;
+  ws.getCell('E4').value = vu.fuelType;
+  ws.getCell('H4').value = vu.engine;
+  ws.getCell('E46').value = parseFloat(data.odo.start) || 0;
+
+  // Clear values for the whole data range first (never touch H — formula column).
+  for(let r = MILEAGE_FIRST_ROW; r <= MILEAGE_LAST_ROW; r++){
+    ['A','B','C','D','E','F','G'].forEach(col=>{ ws.getCell(col+r).value = null; });
+  }
+
+  // Fill is set separately, in one pass per row, further down — setting it
+  // twice (clear-to-none, then recolour some rows) triggers a real ExcelJS
+  // bug where cells that end up sharing an identical "no fill" style also
+  // share the same underlying style object, so recolouring one of them
+  // recolours all of them. Setting each cell's final colour exactly once,
+  // via a freshly-built style object rather than mutating .fill directly,
+  // avoids that entirely.
+  function setRowFill(row, argbOrNull){
+    var fill = argbOrNull ? { type:'pattern', pattern:'solid', fgColor:{argb:argbOrNull} } : { type:'pattern', pattern:'none' };
+    ['A','B','C','D','E','F','G','H'].forEach(col=>{
+      var cell = ws.getCell(col+row);
+      cell.style = Object.assign({}, cell.style, { fill });
+    });
+  }
+  for(let r = MILEAGE_FIRST_ROW; r <= MILEAGE_LAST_ROW; r++){ setRowFill(r, null); }
+
+  var nDays = daysInMonth(year, monthIndex);
+  var overflow = nDays > (MILEAGE_LAST_ROW - MILEAGE_FIRST_ROW + 1);
+
+  var byDate = {};
+  data.mileage.forEach(e=>{
+    if(!byDate[e.date]) byDate[e.date] = [];
+    byDate[e.date].push(e);
+  });
+
+  for(let day=1; day<=nDays; day++){
+    var row = MILEAGE_FIRST_ROW + day - 1;
+    var iso = year + '-' + String(monthIndex+1).padStart(2,'0') + '-' + String(day).padStart(2,'0');
+    var dow = new Date(Date.UTC(year, monthIndex, day)).getUTCDay(); // 0=Sun, 6=Sat
+
+    var dCell = ws.getCell('A'+row);
+    dCell.value = new Date(Date.UTC(year, monthIndex, day));
+    dCell.numFmt = 'mm-dd-yy';
+
+    if(dow===0 || dow===6){
+      // Weekend — no journey, but every field still gets a value rather than being left blank.
+      setRowFill(row, 'FF729FCF');
+      ws.getCell('B'+row).value = '-';
+      ws.getCell('C'+row).value = '-';
+      ws.getCell('D'+row).value = 'Weekend';
+      ws.getCell('E'+row).value = '-';
+      ws.getCell('F'+row).value = 0;
+      ws.getCell('G'+row).value = 0;
+      continue;
+    }
+
+    var entries = byDate[iso];
+    if(entries && entries.length){
+      var biz = entries.reduce((s,e)=>s+(e.biz||0),0);
+      var pers = entries.reduce((s,e)=>s+(e.pers||0),0);
+      var office = entries.some(e=>e.office==='Y') ? 'Y' : '';
+
+      if(biz===0 && pers===0){
+        // No actual mileage that day (sick, holiday, office-only, etc.) —
+        // journey fields show a hyphen, reason goes in Postcodes Visited.
+        var reasons = [...new Set(entries.map(e=>e.notes).filter(Boolean))];
+        var reason = reasons.length ? reasons.join(' / ') : (office ? 'Office' : 'No mileage');
+        ws.getCell('B'+row).value = office || '-';
+        ws.getCell('C'+row).value = '-';
+        ws.getCell('D'+row).value = reason;
+        ws.getCell('E'+row).value = '-';
+        ws.getCell('F'+row).value = 0;
+        ws.getCell('G'+row).value = 0;
+      } else {
+        var starts = [...new Set(entries.map(e=>e.start).filter(Boolean))].join(' / ');
+        var ends = [...new Set(entries.map(e=>e.end).filter(Boolean))].join(' / ');
+        var visited = [...new Set(entries.map(e=>e.postcodes).filter(Boolean))].join(' / ');
+        ws.getCell('B'+row).value = office || '-';
+        ws.getCell('C'+row).value = starts || '-';
+        ws.getCell('D'+row).value = visited || '-';
+        ws.getCell('E'+row).value = ends || '-';
+        ws.getCell('F'+row).value = biz;
+        ws.getCell('G'+row).value = pers;
+      }
+    } else {
+      // Weekday with nothing logged at all — still gets a full row.
+      ws.getCell('B'+row).value = '-';
+      ws.getCell('C'+row).value = '-';
+      ws.getCell('D'+row).value = '-';
+      ws.getCell('E'+row).value = '-';
+      ws.getCell('F'+row).value = 0;
+      ws.getCell('G'+row).value = 0;
+    }
+  }
+
+  var outBuf = await workbook.xlsx.writeBuffer();
+  var fname = `mileage_log_${(data.meta.name||'bdm').replace(/\s+/g,'_')}_${monthName}_${year}.xlsx`;
+  return { buffer: outBuf, overflow, fname };
+}
+
+
+function exportOne(kind){
+  if(typeof ExcelJS==='undefined'){toast('The Excel library did not load. Check your signal.');return;}
+  toast('Building the file…');
+  var data=legacyData(),p=kind==='m'?buildMileageReportBuffer(data,null):buildExpenseReportBuffer(data,null);
+  p.then(function(r){saveBlob(r.buffer,r.fname);toast(r.overflow?'Downloaded, but there were more rows than the template holds. Tell Mick.':'Downloaded');},function(e){console.error(e);toast('Could not build it: '+e.message);});
+}
+function exportPack(){
+  if(typeof ExcelJS==='undefined'||typeof JSZip==='undefined'){toast('The Excel or zip library did not load. Check your signal.');return;}
+  toast('Building the month pack…');
+  var data=legacyData(),zip=new JSZip(),fails=0,n=0;
+  Promise.all([buildExpenseReportBuffer(data,null),buildMileageReportBuffer(data,null)]).then(function(rs){
+    zip.file(rs[0].fname,rs[0].buffer);zip.file(rs[1].fname,rs[1].buffer);
+    var folder=zip.folder('receipts'),withPics=M.receipts.filter(function(r){return r.url&&r.claim!==false;}),chain=Promise.resolve();
+    withPics.forEach(function(r){
+      chain=chain.then(function(){return fetch(r.url).then(function(x){if(!x.ok)throw new Error(x.status);return x.blob();}).then(function(b){folder.file(r.date+'_'+r.cat.replace(/[^A-Za-z]/g,'')+'_'+r.id+'.jpg',b);n++;},function(e){fails++;console.error('Receipt fetch failed',r.id,e);});});
+    });
+    return chain.then(function(){return zip.generateAsync({type:'blob'});}).then(function(b){
+      saveBlob(b,'month_pack_'+(P.name||'user').replace(/\s+/g,'_')+'_'+MONTH_NAMES[+M.ym.slice(5)-1]+'_'+M.ym.slice(0,4)+'.zip','application/zip');
+      toast('Month pack downloaded: both reports and '+n+' receipt'+(n===1?'':'s')+(fails?'. '+fails+' receipt photo'+(fails===1?'':'s')+' could not be fetched.':'.'));
+    });
+  }).catch(function(e){console.error(e);toast('Could not build the pack: '+e.message);});
+}
+function r2(n){return Math.round(n*100)/100;}
+function doSubmit(){
+  var c=calc(),ck=checks();
+  var lines=M.receipts.filter(counts).slice(0,60).map(function(r){return {cat:r.cat,supplier:r.supplier,amount:r2(r.amount),desc:r.desc||''};});
+  P.standing.forEach(function(s){if(s.enabled&&Number(s.amount)>0)lines.push({cat:'Regular',supplier:s.label,amount:r2(Number(s.amount)),desc:''});});
+  var doc={uid:U.uid,email:U.email,name:P.name,region:P.region,ym:M.ym,status:'submitted',submittedAt:new Date().toISOString(),biz:r2(c.biz),per:r2(c.per),claim:r2(c.claim),exp:r2(c.exp),flags:ck.map(ckText),lines:lines,fuelCount:M.receipts.filter(function(r){return r.cat==='Fuel'&&r.claim!==false&&isFuelOnSheet(r);}).length,note:'',decidedAt:'',decidedBy:''};
+  toast('Submitting…');
+  flush().then(function(){return fbDb.collection('copilot_submissions').doc(U.uid+'_'+M.ym).set(doc);}).then(function(){SUB=doc;render();toast('Submitted. Your manager can see it now.');},function(e){
+    console.error(e);toast(e.code==='permission-denied'?'Could not submit. The Firebase rules for submissions are not set up yet. Tell Mick.':'Could not submit. Check your signal and try again.');
+  });
+}
+
+/* ---------- actions ---------- */
+function commit(){saveSoon();render();}
+function syncRc(){
+  if(!rc||rc.stage!=='confirm'||!$('rcSup'))return;
+  rc.supplier=$('rcSup').value;rc.amount=$('rcAmt').value;rc.date=$('rcDate').value||rc.date;
+  var c=document.querySelector('input[name=rcCat]:checked');if(c)rc.cat=c.value;
+  rc.desc=$('rcDesc').value;rc.litres=$('rcLit').value;rc.invoice=$('rcInv').value;rc.pen=$('rcPen').checked;if($('rcVeh'))rc.vid=+$('rcVeh').value;
+}
+function removeEntry(list,id){Object.keys(CACHE).forEach(function(k){var a=CACHE[k][list],n=a.length;CACHE[k][list]=a.filter(function(x){return x.id!==id;});if(CACHE[k][list].length!==n)touch(k);});}
+function act(a,d,el){
+  if(a==='tab'){VIEW.tab=d.t;VIEW.mode='';commit();$('main').scrollTop=0;}
+  else if(a==='prevM'||a==='nextM'){flush();gotoMonth(addMonth(M.ym,a==='prevM'?-1:1));$('main').scrollTop=0;}
+  else if(a==='settings')sheetSettings();
+  else if(a==='saveSettings'){readSettings();closeSheet();commit();}
+  else if(a==='signOut'){flush().then(function(){return fbAuth.signOut();}).then(function(){location.reload();},function(){location.reload();});}
+  else if(a==='saveSetup'){
+    var nm=$('suName').value.trim();
+    if(!nm){$('suErr').textContent='Add your name. It goes on your reports.';return;}
+    P.name=nm;P.region=+$('suRegion').value||1;P.market=$('suMarket').value.trim();P.homePostcode=$('suPc').value.trim().toUpperCase();
+    var v=P.vehicles[0];v.type=$('suVt').value;v.name=VEH[v.type].name;v.reg=$('suReg').value.trim().toUpperCase();v.engine=$('suEng').value.trim();v.fuelType=$('suFuel').value;
+    var od=parseFloat($('suOdo').value);if(od>=0)M.odoStart=od;
+    var yt=parseFloat($('suYtd').value);if(yt>0)P.ytdOpen[tyOf(todayIso())]=yt;
+    P.since=todayIso().slice(0,7)+'-01';P.setup=true;sheetLocked=false;closeSheet();commit();toast('Welcome, '+nm.split(' ')[0]);
+  }
+  else if(a==='absence')sheetAbsence(d.d);
+  else if(a==='saveAbs'){
+    var af=$('aFrom').value,at=$('aTo').value;
+    if(!af||!at||at<af){$('aErr').textContent='Pick a start date, and an end date on or after it.';return;}
+    var atype=document.querySelector('input[name=aType]:checked').value;
+    if(d.id){P.absences.forEach(function(x){if(x.id===+d.id){x.type=atype;x.from=af;x.to=at;}});}else P.absences.push({id:nid(),type:atype,from:af,to:at});
+    closeSheet();VIEW.tab='month';commit();toast('Time away saved');
+  }
+  else if(a==='delAbs'){P.absences=P.absences.filter(function(x){return x.id!==+d.id;});closeSheet();commit();toast('Removed');}
+  else if(a==='editAbs'){sheetAbsence(null,P.absences.filter(function(x){return x.id===+d.id;})[0]);}
+  else if(a==='close')closeSheet();
+  else if(a==='addTrip')sheetTrip(d.d);
+  else if(a==='editTrip')sheetTrip(null,null,d.id);
+  else if(a==='journey'){var j=recentJourneys()[+d.i];if(j){$('tFrom').value=j.from;$('tTo').value=j.to;$('tMiles').value=j.miles;$('tPurpose').value=j.purpose;}}
+  else if(a==='swap'){var f=$('tFrom').value;$('tFrom').value=$('tTo').value;$('tTo').value=f;$('tPurpose').value='Return';}
+  else if(a==='saveTrip'){
+    var from=$('tFrom').value.trim(),to=$('tTo').value.trim(),m=parseFloat($('tMiles').value),date=$('tDate').value||todayIso();
+    if(!to||!(m>0)){$('tErr').textContent='Add where you went and how many miles.';return;}
+    var rec={id:d.id?+d.id:nid(),date:date,from:from||P.homePostcode||'Home',to:to,visited:$('tVis').value.trim(),miles:m,purpose:$('tPurpose').value,kind:document.querySelector('input[name=tKind]:checked').value,vid:($('tVeh')?+$('tVeh').value:P.active)};
+    placeEntry('trips',rec,d.id?+d.id:null);closeSheet();VIEW.tab='trips';commit();
+    toast(ymOf(date)!==M.ym?'Saved to '+mlabel(ymOf(date))+', where that date belongs':'Trip saved');
+  }
+  else if(a==='delTrip'){removeEntry('trips',+d.id);closeSheet();commit();toast('Trip deleted');}
+  else if(a==='kind'){var t=M.trips.filter(function(x){return x.id===+d.id;})[0];if(t){t.kind=d.k;commit();}}
+  else if(a==='scan'){rc={stage:'pick'};sheetReceipt();}
+  else if(a==='manual'){rc={stage:'confirm',img:null,supplier:'',amount:'',date:todayIso(),cat:'Other',vid:P.active};sheetReceipt();}
+  else if(a==='editReceipt'){
+    var r=M.receipts.filter(function(x){return x.id===+d.id;})[0];if(!r)return;
+    rc={stage:'confirm',editId:r.id,img:photos[r.id]||r.url||null,supplier:r.supplier,amount:r.amount,date:r.date,cat:r.cat,desc:r.desc||'',litres:r.litres||'',invoice:r.invoice||'',pen:r.claim===false&&!(r.cat==='Fuel'),vid:r.vid,keepClaim:r.claim};
+    sheetReceipt();
+  }
+  else if(a==='amt'){$('rcAmt').value=d.v;}
+  else if(a==='pickImg'){pickFor='new';$('fileImg').value='';$('fileImg').click();}
+  else if(a==='addPhoto'){syncRc();pickFor=+d.id;$('fileImg').value='';$('fileImg').click();}
+  else if(a==='saveReceipt'){
+    syncRc();
+    var sup=(rc.supplier||'').trim(),amt=parseFloat(rc.amount),cat=rc.cat,info=CATINFO[cat]||{},desc=(rc.desc||'').trim();
+    if(!sup&&!rc.img)sup=cat;
+    if(!sup||!(amt>0)){$('rErr').textContent='Add a supplier and an amount.';return;}
+    if(info.need&&!desc){$('rErr').textContent='Add a few words on what it was for.';return;}
+    var old=null;if(rc.editId)findReceipt(rc.editId,function(x){old=x;});
+    var id=rc.editId||nid(),pen=!!rc.pen;
+    var rec2={id:id,date:rc.date||todayIso(),supplier:sup,amount:amt,cat:cat,desc:desc,noreceipt:!!info.noreceipt,claim:(old&&old.claim===false&&!pen&&cat==='Fuel')?false:!pen,vid:rc.vid||P.active,litres:cat==='Fuel'?(parseFloat(rc.litres)||0):0,invoice:cat==='Fuel'?(rc.invoice||'').trim():'',photo:old?old.photo:false,url:old?old.url:''};
+    var blob=rc.blob||null;
+    placeEntry('receipts',rec2,rc.editId||null);closeSheet();VIEW.tab='receipts';commit();toast('Receipt saved');
+    if(blob)attachPhoto(id,blob);
+  }
+  else if(a==='delReceipt'){
+    var did=+d.id;removeEntry('receipts',did);closeSheet();commit();toast('Receipt deleted');
+    fbStorage.ref('users/'+U.uid+'/receipts/cp_'+did+'.jpg').delete().catch(function(){});
+  }
+  else if(a==='keep'){M.dismissed[d.key]=true;commit();}
+  else if(a==='noclaim'){M.receipts.forEach(function(r){if(r.id===+d.id)r.claim=false;});commit();toast('Left out of your claim');}
+  else if(a==='pickVeh')sheetPickVeh(+d.id);
+  else if(a==='savePick'){var pv=document.querySelector('input[name=pv]:checked');M.receipts.forEach(function(r){if(r.id===+d.id&&pv)r.vid=+pv.value;});closeSheet();commit();toast('Vehicle changed');}
+  else if(a==='addVeh'){readSettings();sheetVehicle();}
+  else if(a==='editVeh'){readSettings();sheetVehicle(d.id);}
+  else if(a==='saveVeh'){
+    var vn=$('vName').value.trim();
+    if(!vn){$('vErr').textContent='Give the vehicle a name.';return;}
+    var rec3={type:$('vType').value,name:vn,reg:$('vReg').value.trim().toUpperCase(),engine:$('vEng').value.trim(),fuelType:$('vFuel').value};
+    if(d.id){P.vehicles.forEach(function(x){if(x.id===+d.id){Object.keys(rec3).forEach(function(k){x[k]=rec3[k];});}});}
+    else{rec3.id=nid();P.vehicles.push(rec3);P.active=rec3.id;}
+    commit();sheetSettings();
+  }
+  else if(a==='delVeh'){
+    var gone=+d.id;P.vehicles=P.vehicles.filter(function(x){return x.id!==gone;});var first=P.vehicles[0].id;
+    Object.keys(CACHE).forEach(function(k){CACHE[k].trips.forEach(function(t){if(t.vid===gone)t.vid=first;});CACHE[k].receipts.forEach(function(r){if(r.vid===gone)r.vid=first;});touch(k);});
+    if(P.active===gone)P.active=first;commit();sheetSettings();
+  }
+  else if(a==='addStanding'){readSettings();P.standing.push({id:'s'+nid(),label:'New regular line',amount:0,enabled:true});commit();sheetSettings();}
+  else if(a==='delStanding'){readSettings();P.standing.splice(+d.i,1);commit();sheetSettings();}
+  else if(a==='toll')sheetToll();
+  else if(a==='tollChip'){var tt=TOLLS[+d.i];$('tlSup').value=tt[0];$('tlHint').textContent=tt[1];}
+  else if(a==='saveToll'){
+    var ts=$('tlSup').value.trim(),ta=parseFloat($('tlAmt').value);
+    if(!ts||!(ta>0)){$('tlErr').textContent='Add what it was and the amount.';return;}
+    var tp=$('tlPen').checked;
+    placeEntry('receipts',{id:nid(),date:$('tlDate').value||todayIso(),supplier:ts,amount:ta,cat:'Tolls and charges',desc:'',noreceipt:false,claim:!tp,vid:($('tlVeh')?+$('tlVeh').value:P.active),litres:0,invoice:'',photo:false,url:''},null);
+    closeSheet();VIEW.tab='receipts';commit();toast(tp?'Saved as not claimed':'Toll saved');
+  }
+  else if(a==='odo')sheetOdo();
+  else if(a==='saveOdo'){var ov=parseFloat($('odoIn').value);if(ov>=0){M.odoStart=ov;closeSheet();commit();toast('Saved');}else toast('Add the reading from the dashboard');}
+  else if(a==='pack')exportPack();
+  else if(a==='xlsMileage')exportOne('m');
+  else if(a==='xlsExpense')exportOne('e');
+  else if(a==='submit')doSubmit();
+  else if(a==='mgr'){VIEW.mode='mgr';VIEW.mgrYm=M.ym;mgrLoad();render();$('main').scrollTop=0;}
+  else if(a==='mgrx'){VIEW.mode='';VIEW.tab='report';render();$('main').scrollTop=0;}
+  else if(a==='mprev'||a==='mnext'){VIEW.mgrYm=addMonth(VIEW.mgrYm,a==='mprev'?-1:1);mgrLoad();render();}
+  else if(a==='member')sheetMember(d.id);
+  else if(a==='approveM'){decide(d.id,'approved','').then(function(){closeSheet();toast('Approved');},function(){});}
+  else if(a==='undoM'){decide(d.id,'submitted','').then(function(){closeSheet();toast('Back to waiting');},function(){});}
+  else if(a==='returnM'){
+    var nt=($('rtNote').value||'').trim();
+    if(!nt){$('rtErr').textContent='Write a short note so they know what to fix.';return;}
+    decide(d.id,'returned',nt).then(function(){closeSheet();toast('Sent back');},function(){});
+  }
+  else if(a==='approveClean'){
+    var cl=(MGR.list||[]).filter(function(x){return x.status==='submitted'&&!(x.flags||[]).length;});
+    Promise.all(cl.map(function(x){return decide(x.id,'approved','');})).then(function(){toast('Clean claims approved');},function(){});
+  }
+  else if(a==='login'){
+    var em=$('lgMail').value.trim(),pw=$('lgPass').value;
+    if(!em||!pw){$('lgErr').textContent='Add your email and password.';return;}
+    $('lgErr').textContent='Signing in…';
+    fbAuth.signInWithEmailAndPassword(em,pw).then(function(){$('lgErr').textContent='';},function(e){$('lgErr').textContent=loginError(e);});
+  }
+  else if(a==='forgot'){
+    var fe=$('lgMail').value.trim();if(!fe){$('lgErr').textContent='Type your email first, then tap this again.';return;}
+    fbAuth.sendPasswordResetEmail(fe).then(function(){$('lgErr').textContent='If that email has an account, a reset link is on its way.';},function(e){$('lgErr').textContent=loginError(e);});
+  }
+}
+function loginError(e){
+  switch(e.code){
+    case 'auth/invalid-email':return 'That email address looks wrong.';
+    case 'auth/user-disabled':return 'This account has been disabled.';
+    case 'auth/user-not-found':case 'auth/wrong-password':case 'auth/invalid-credential':return 'Email or password is wrong.';
+    case 'auth/too-many-requests':return 'Too many tries. Wait a few minutes and try again.';
+    case 'auth/network-request-failed':return 'No signal. Try again when you are online.';
+    default:return 'Could not sign in ('+(e.code||'error')+').';
+  }
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',function(e){
+  var b=e.target.closest('[data-act]');if(!b)return;
+  if(b.classList.contains('back')&&e.target!==b)return;
+  act(b.dataset.act,b.dataset,b);
+});
+document.addEventListener('change',function(e){
+  if(e.target.name==='rcCat')catUI(e.target.value);
+  if(e.target.id==='vType'){var n=$('vNote');if(n)n.textContent=VEH[e.target.value].note;}
+  if(e.target.classList&&e.target.classList.contains('stOn')){P.standing.forEach(function(s){if(s.id===e.target.dataset.sid)s.enabled=e.target.checked;});commit();}
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&$('sheet').classList.contains('open'))closeSheet();});
+document.addEventListener('input',function(e){
+  if(e.target.id==='aFrom'||e.target.id==='aTo'){var f=$('aFrom'),t=$('aTo');if(e.target.id==='aFrom'&&t.value<f.value)t.value=f.value;updAbs();}
+  if(e.target.classList&&e.target.classList.contains('stAmt')){P.standing.forEach(function(s){if(s.id===e.target.dataset.sid)s.amount=Math.max(0,parseFloat(e.target.value)||0);});var g=$('grand');if(g)g.textContent=gbp(calc().exp);saveSoon();}
+});
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='lgPass')act('login',{});});
+$('fileImg').addEventListener('change',function(e){
+  var f=e.target.files&&e.target.files[0];if(!f)return;
+  var target=pickFor;
+  if(target==='new'){rc={stage:'reading'};sheetReceipt();}
+  compress(f).then(function(blob){
+    var url=URL.createObjectURL(blob);
+    if(target==='new'){rc={stage:'confirm',blob:blob,img:url,supplier:'',amount:'',date:todayIso(),cat:'Parking',vid:P.active};sheetReceipt();}
+    else{
+      photos[target]=url;
+      if(rc&&rc.editId===target){rc.img=url;sheetReceipt();}
+      attachPhoto(target,blob);
+    }
+  },function(err){toast(err.message);if(target==='new'){rc=null;closeSheet();}});
+});
+
+/* ---------- start ---------- */
+function boot(){
+  if(!fbInit()){$('loginMsg').textContent='The app could not load. Check your signal and reload.';return;}
+  fbAuth.onAuthStateChanged(function(u){
+    if(!u){U=null;P=null;M=null;$('login').style.display='flex';return;}
+    U=u;$('login').style.display='none';
+    loadAll().then(function(){
+      var fresh=!P;
+      if(fresh){P=newSettings();applyLegacy();}
+      fixSettings();
+      gotoMonth(todayIso().slice(0,7));
+      if(!P.setup)sheetSetup();
+    },function(e){
+      console.error(e);$('login').style.display='flex';$('lgErr').textContent='Signed in, but your data could not load. Check your signal and reload.';
+    });
+  });
+}
+function applyLegacy(){
+  if(!LEGACY)return;
+  var m=LEGACY.meta||{};
+  P.name=m.name||'';P.region=Number(m.region)||1;P.market=m.market||'';P.homePostcode=m.homePostcode||'';
+  P.vehicles[0].reg=m.reg||'';P.vehicles[0].engine=m.engine||'';P.vehicles[0].fuelType=m.fuelType||'Petrol';
+}
+boot();
+
+</script>
+</body>
+</html>
