@@ -214,6 +214,23 @@ nav.tabs button[aria-current="page"]::before{background:var(--mark);height:5px;b
 .nophoto{display:flex;flex-direction:column;gap:8px;padding:14px;border:2px dashed var(--brand);border-radius:16px;background:#F3F7FF}
 .nophoto b{font-family:var(--disp);font-size:18px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ground:#0A1030;--surface:#141C4A;--brand:#5C8BFF;--on-brand:#050A24;--brand-soft:#1E2A66;--mark:#39F26B;--line:#2B3A85;--good:#5FF08F}.top{background:linear-gradient(120deg,#0B1A8C,#1450FF)}.nophoto{background:#101842}.btn.ghost{background:transparent}.pill{color:#CFE0FF}}
+
+.receipt-img img{max-height:200px;width:100%;object-fit:contain;border-radius:12px;background:#fff}
+.eyebrow{font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);margin-top:4px}
+nav.tabs button{font-size:11.5px;padding:8px 2px}
+nav.tabs{grid-template-columns:repeat(5,1fr)}
+.formcard{display:flex;flex-direction:column;gap:12px}
+.formcard h2{margin:0}
+.formcard .row{gap:10px}
+
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:112px;padding:14px;border:2px solid var(--line);border-radius:18px;background:#fff;color:var(--ink);text-align:left;box-shadow:0 2px 8px rgba(20,80,255,.08)}
+.tile svg{width:30px;height:30px;color:var(--brand)}
+.tile b{font-family:var(--disp);font-size:21px}
+.tile span{font-size:14px;color:var(--muted)}
+.tile:active{background:var(--brand-soft)}
+.tile:nth-child(2) svg{color:#0B7A34}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tile{background:var(--surface)}}
 </style>
 </head>
 <body>
@@ -311,7 +328,7 @@ function tyOf(iso){var y=+iso.slice(0,4);return iso>=y+'-04-06'?y:y-1;}
 function carRates(ty){return RATES[ty]||RATES[2026];}
 function rangeLabel(a,b){return a===b?dlabel(a):dlabel(a)+' to '+dlabel(b);}
 function ico(n){
-  var p={month:'<path d="M4 20a8 8 0 1 1 16 0"/><path d="M12 20l4-6"/>',trips:'<circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h5"/>',receipts:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',report:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 13h5M10 17h5"/>'}[n];
+  var p={month:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',trips:'<circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h5"/>',receipts:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',fuel:'<path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M4 21h12M8 8h4M15 9h2.5a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 0 3 0V9l-3-3"/>',report:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 13h5M10 17h5"/>'}[n];
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
 }
 function toast(msg){var t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(function(){t.classList.remove('on');},3200);}
@@ -461,6 +478,13 @@ function vMonth(){
   h+='<section class="hero"><p class="eyebrow">'+mlabel(M.ym)+(priced()?' claim so far':' expenses so far')+'</p><p class="big num">'+gbp(priced()?c.total:c.exp)+'</p>'
     +'<p class="sub">'+mi(c.biz)+' business miles · '+mi(c.per)+' personal'+(priced()?' · '+gbp(c.claim)+' mileage':'')+' · '+gbp(c.exp)+' expenses</p>'
     +'<span class="rate num">'+esc(av.name)+': '+(c.rate>0?Math.round(c.rate*100)+'p a mile now':'no mileage rate')+'</span></section>';
+  var fz=M.receipts.filter(function(r){return r.cat==='Fuel';}),ft=0,fl=0;fz.forEach(function(r){ft+=r.amount;fl+=(r.litres||0);});
+  var xs=M.receipts.filter(function(r){return r.cat!=='Fuel';}),sst=SUB?({submitted:'Sent to manager',approved:'Approved',returned:'Sent back to you'}[SUB.status]||'Not sent'):'Not sent yet';
+  function tile(t,ic,name,line,cls){return '<button class="tile'+(cls?' '+cls:'')+'" data-act="tab" data-t="'+t+'">'+ico(ic)+'<b>'+name+'</b><span>'+line+'</span></button>';}
+  h+='<div class="tiles">'+tile('trips','trips','Trips',M.trips.length+(M.trips.length===1?' trip · ':' trips · ')+mi(c.biz+c.per)+' mi')
+    +tile('receipts','receipts','Expenses',gbp(c.exp)+' · '+xs.length+' item'+(xs.length===1?'':'s'))
+    +tile('fuel','fuel','Fuel',gbp(ft)+' · '+Math.round(fl*10)/10+' litres')
+    +tile('report','report','Report',sst,ck.length?'warnt':'')+'</div>';
   if(hasCar){
     var scale=Math.max(11000,c.ytd*1.05),p1=Math.min(c.ytd,LIMIT)/scale*100,p2=Math.max(0,c.ytd-LIMIT)/scale*100,mk=LIMIT/scale*100,R=carRates(c.ty);
     var left=LIMIT-c.ytd,msg=left>0?'<b class="num">'+mi(left)+' miles</b> until your car rate drops from '+Math.round(R[0]*100)+'p to '+Math.round(R[1]*100)+'p.':'You are past 10,000 miles. New car miles pay '+Math.round(R[1]*100)+'p.';
@@ -541,11 +565,42 @@ function vTrips(){
   });
   return h;
 }
-function vReceipts(){
-  var h=monthBar()+'<div class="row"><button class="btn mark grow" data-act="scan">Add expense with receipt</button><button class="btn ghost" data-act="toll">Toll or charge</button></div>'
-    +'<button class="btn ghost block" data-act="manual">No receipt? Add it by hand</button>';
-  var rs=M.receipts.slice().sort(function(a,b){return a.date<b.date?1:-1;});
-  if(!rs.length)h+='<p class="small muted">No receipts yet this month.</p>';
+function photoBlock(){
+  if(rc.img)return '<div class="receipt-img"><img src="'+rc.img+'" alt="Your receipt photo"></div><div class="row"><button class="btn ghost sm grow" data-act="formCam">Retake photo</button><button class="btn ghost sm grow" data-act="rmPhoto">Remove photo</button></div>';
+  return '<div class="row"><button class="btn mark grow" data-act="formCam">Take photo</button><button class="btn grow" data-act="formPick">Upload image</button></div>';
+}
+function inlineInit(kind){
+  if(rc&&rc.editId)return false;
+  if(!rc||rc.kind!==kind)rc={stage:'confirm',kind:kind,supplier:'',amount:'',date:todayIso(),cat:kind==='f'?'Fuel':'Parking',vid:P.active,img:null,blob:null};
+  return true;
+}
+function expenseForm(){
+  var opts=CATS.filter(function(c){return c!=='Fuel';}).map(function(c){return '<option'+(rc.cat===c?' selected':'')+'>'+c+'</option>';}).join('');
+  return '<section class="card formcard"><h2>Add an expense</h2>'+photoBlock()
+    +'<div class="field"><label for="rcCatSel">What was it?</label><select id="rcCatSel">'+opts+'</select></div>'
+    +'<p class="note" id="rcHint"></p><div class="opts" id="rcQuick"></div>'
+    +'<div class="field"><label for="rcSup">Supplier</label><input id="rcSup" value="'+esc(rc.supplier)+'"></div>'
+    +'<div class="row"><div class="field grow"><label for="rcAmt">Amount, £</label><input id="rcAmt" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(rc.amount)+'"></div>'
+    +'<div class="field grow"><label for="rcDate">Date</label><input id="rcDate" type="date" value="'+rc.date+'"></div></div>'
+    +'<div class="field"><label for="rcDesc" id="rcDescLab">Details, optional</label><input id="rcDesc" value="'+esc(rc.desc||'')+'"></div>'
+    +vehSel('rcVeh',rc.vid)
+    +'<label class="row small" style="min-height:44px"><input type="checkbox" id="rcPen"'+(rc.pen?' checked':'')+' style="width:22px;height:22px"> This is a fine or penalty charge. Fines are not claimable.</label>'
+    +'<p class="err" id="rErr" role="alert"></p><button class="btn mark block" data-act="saveReceipt">Add expense</button></section>';
+}
+function fuelForm(){
+  return '<section class="card formcard"><h2>Add fuel</h2>'+photoBlock()
+    +'<div class="row"><div class="field grow"><label for="rcDate">Date</label><input id="rcDate" type="date" value="'+rc.date+'"></div>'
+    +'<div class="field grow"><label for="rcInv">Receipt number</label><input id="rcInv" value="'+esc(rc.invoice||'')+'"></div></div>'
+    +'<div class="row"><div class="field grow"><label for="rcLit">Litres</label><input id="rcLit" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(rc.litres||'')+'"></div>'
+    +'<div class="field grow"><label for="rcAmt">Total, £</label><input id="rcAmt" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(rc.amount)+'"></div></div>'
+    +'<div class="field"><label for="rcSup">Station, optional</label><input id="rcSup" value="'+esc(rc.supplier)+'" placeholder="For example, Shell Reading"></div>'
+    +vehSel('rcVeh',rc.vid)
+    +'<p class="err" id="rErr" role="alert"></p><button class="btn mark block" data-act="saveReceipt">Add fuel</button></section>';
+}
+function recList(rs,empty){
+  rs=rs.slice().sort(function(a,b){return a.date<b.date?1:-1;});
+  var h='';
+  if(!rs.length)h+='<p class="small muted">'+empty+'</p>';
   rs.forEach(function(r){
     var flag='';
     if(r.cat==='Fuel'&&r.claim!==false&&!isFuelOnSheet(r))flag='<span class="pill warn">Already in the mileage rate</span>';
@@ -555,10 +610,23 @@ function vReceipts(){
     else flag='<span class="pill good">Photo attached</span>';
     var more=(r.cat==='Fuel'&&r.litres?r.litres+' litres'+(r.invoice?' · receipt '+esc(r.invoice):''):'');
     h+='<div class="item"><div class="l1"><b>'+esc(r.supplier)+'</b><span class="amt">'+gbp(r.amount)+'</span></div>'
-      +'<div class="row wrap"><span class="small muted grow">'+dlabel(r.date)+' · '+esc(r.cat)+(r.cat==='Fuel'&&P.vehicles.length>1?' · '+esc(vehById(r.vid).name):'')+'</span>'+flag+'<button class="btn ghost sm" data-act="editReceipt" data-id="'+r.id+'" aria-label="Edit '+esc(r.supplier)+'">Edit</button></div>'
+      +'<div class="row wrap"><span class="small muted grow">'+dlabel(r.date)+' · '+esc(r.cat)+(P.vehicles.length>1?' · '+esc(vehById(r.vid).name):'')+'</span>'+flag+'<button class="btn ghost sm" data-act="editReceipt" data-id="'+r.id+'" aria-label="Edit '+esc(r.supplier)+'">Edit</button></div>'
       +(r.desc||more?'<div class="small muted">'+esc([r.desc,more].filter(Boolean).join(' · '))+'</div>':'')+'</div>';
   });
   return h;
+}
+function vReceipts(){
+  var h=monthBar();
+  if(inlineInit('x'))h+=expenseForm();
+  h+='<button class="btn ghost block" data-act="toll">Toll or charge</button><div class="eyebrow">This month</div>';
+  return h+recList(M.receipts.filter(function(r){return r.cat!=='Fuel';}),'No expenses yet this month.');
+}
+function vFuel(){
+  var h=monthBar();
+  if(inlineInit('f'))h+=fuelForm();
+  var fs=M.receipts.filter(function(r){return r.cat==='Fuel';}),tot=0,lit=0;fs.forEach(function(r){tot+=r.amount;lit+=(r.litres||0);});
+  h+='<div class="eyebrow">This month'+(fs.length?': '+gbp(tot)+', '+Math.round(lit*10)/10+' litres':'')+'</div>';
+  return h+recList(fs,'No fuel yet this month.');
 }
 function vReport(){
   var c=calc(),ck=checks(),h=monthBar()+subBanner(),nd=daysIn(M.ym);
@@ -664,10 +732,12 @@ function decide(id,status,note){
 /* ---------- render ---------- */
 function render(){
   if(!U||!P||!M)return;
+  if(rc&&rc.kind&&$('rcSup'))syncRc();
   var m=$('main'),st=m.scrollTop,key=(VIEW.mode||VIEW.tab);
-  m.innerHTML=VIEW.mode==='mgr'?vMgr():({month:vMonth,trips:vTrips,receipts:vReceipts,report:vReport})[VIEW.tab]();
+  m.innerHTML=VIEW.mode==='mgr'?vMgr():({month:vMonth,trips:vTrips,receipts:vReceipts,fuel:vFuel,report:vReport})[VIEW.tab]();
   m.scrollTop=(render.last===key)?st:0;render.last=key;
-  var n=checks().length,T=[['month','Month'],['trips','Trips'],['receipts','Receipts'],['report','Report']],t='';
+  if($('rcCatSel'))catUI($('rcCatSel').value);
+  var n=checks().length,T=[['month','Home'],['trips','Trips'],['receipts','Expenses'],['fuel','Fuel'],['report','Report']],t='';
   T.forEach(function(x){t+='<button data-act="tab" data-t="'+x[0]+'"'+(VIEW.tab===x[0]?' aria-current="page"':'')+'>'+ico(x[0])+x[1]+(x[0]==='month'&&n?'<span class="badge" aria-label="'+n+' to check">'+n+'</span>':'')+'</button>';});
   $('tabs').innerHTML=VIEW.mode==='mgr'?'':t;$('tabs').style.display=VIEW.mode==='mgr'?'none':'';
   var av=actV(),c=calc();
@@ -724,7 +794,7 @@ function sheetTrip(date,pre,id){
   openSheet(h);
 }
 function sheetReceipt(){
-  var h='<h2>'+(rc&&rc.editId?'Edit receipt':rc&&rc.manual?'Add an expense':'Add a receipt')+'</h2>';
+  var h='<h2>'+(rc&&rc.editId?'Edit entry':rc&&rc.manual?'Add an expense':rc&&rc.pre==='Fuel'?'Add a fuel receipt':'Add a receipt')+'</h2>';
   if(!rc||rc.stage==='pick'){
     h+='<p class="small muted" style="margin:0">Photo first, then type in the details. The photo is kept with the expense for your manager.</p>'
       +'<button class="btn mark block" data-act="pickCam">Take a photo of the receipt</button>'
@@ -757,7 +827,7 @@ function catUI(cat){
   if(!h)return;
   h.textContent=i.hint||'';l.textContent=i.need?'Details (needed)':'Details, optional';d.placeholder=i.ph||'Anything your employer should know';
   q.innerHTML=(cat==='Working from home')?'<button class="chipbtn" data-act="amt" data-v="6.00">One week, £6.00</button><button class="chipbtn" data-act="amt" data-v="26.00">One month, £26.00</button>':'';
-  f.style.display=(cat==='Fuel')?'block':'none';
+  if(f)f.style.display=(cat==='Fuel')?'block':'none';
 }
 function sheetVehicle(id){
   var x=id?vehById(+id):{type:'company',name:'',reg:'',engine:'',fuelType:'Petrol'},isNew=!id;
@@ -943,7 +1013,7 @@ async function buildExpenseReportBuffer(data, range){
   // rows we're not about to write to this time (e.g. fewer entries than
   // last time filled), so blank the whole block before writing fresh.
   for(let r = XLSX_DATA_FIRST_ROW; r <= XLSX_DATA_LAST_ROW; r++){
-    ['A','B','C','E','F','G'].forEach(col => { ws.getCell(col+r).value = null; });
+    ['A','B','C','D','E','F','G'].forEach(col => { ws.getCell(col+r).value = null; });
   }
 
   // Fuel receipts — Date / Receipt No. / Litres (A:C, rows 7-34)
@@ -957,7 +1027,15 @@ async function buildExpenseReportBuffer(data, range){
     if(!dateCell.numFmt) dateCell.numFmt = 'd-mmm';
     ws.getCell('B'+r).value = e.invoice || '';
     ws.getCell('C'+r).value = e.litres;
+    var pc = ws.getCell('D'+r); pc.value = Math.round((e.price||0)*100)/100; pc.numFmt = '0.00';
   });
+  if(fuelRows.length){
+    var hc = ws.getCell('D6'); hc.value = '£'; hc.alignment = {horizontal:'center'}; hc.font = Object.assign({}, ws.getCell('C6').font);
+    if((ws.getColumn('D').width||0) < 9) ws.getColumn('D').width = 9;
+    ws.getCell('A35').value = 'Fuel on company card (not claimed):';
+    var ft = ws.getCell('D35'); ft.value = Math.round(fuelRows.reduce((t,e)=>t+(e.price||0),0)*100)/100; ft.numFmt = '0.00';
+    ws.getCell('A35').font = {bold:true, size:9}; ft.font = {bold:true};
+  }
 
   // Expense items — Date(month text) / Description / Total (E:G, rows 7-34)
   // Matches the template's own convention: this column carries the month
@@ -1155,9 +1233,9 @@ function doSubmit(){
 function commit(){saveSoon();render();}
 function syncRc(){
   if(!rc||rc.stage!=='confirm'||!$('rcSup'))return;
-  rc.supplier=$('rcSup').value;rc.amount=$('rcAmt').value;rc.date=$('rcDate').value||rc.date;
-  var c=document.querySelector('input[name=rcCat]:checked');if(c)rc.cat=c.value;
-  rc.desc=$('rcDesc').value;rc.litres=$('rcLit').value;rc.invoice=$('rcInv').value;rc.pen=$('rcPen').checked;if($('rcVeh'))rc.vid=+$('rcVeh').value;
+  rc.supplier=$('rcSup').value;rc.amount=$('rcAmt').value;rc.date=($('rcDate')&&$('rcDate').value)||rc.date;
+  var sel=$('rcCatSel'),c=document.querySelector('input[name=rcCat]:checked');if(sel)rc.cat=sel.value;else if(c)rc.cat=c.value;
+  if($('rcDesc'))rc.desc=$('rcDesc').value;if($('rcLit'))rc.litres=$('rcLit').value;if($('rcInv'))rc.invoice=$('rcInv').value;if($('rcPen'))rc.pen=$('rcPen').checked;if($('rcVeh'))rc.vid=+$('rcVeh').value;
 }
 function removeEntry(list,id){Object.keys(CACHE).forEach(function(k){var a=CACHE[k][list],n=a.length;CACHE[k][list]=a.filter(function(x){return x.id!==id;});if(CACHE[k][list].length!==n)touch(k);});}
 function act(a,d,el){
@@ -1200,28 +1278,31 @@ function act(a,d,el){
   else if(a==='delTrip'){removeEntry('trips',+d.id);closeSheet();commit();toast('Trip deleted');}
   else if(a==='kind'){var t=M.trips.filter(function(x){return x.id===+d.id;})[0];if(t){t.kind=d.k;commit();}}
   else if(a==='scan'){rc={stage:'pick'};sheetReceipt();}
-  else if(a==='manual'){rc={stage:'confirm',img:null,supplier:'',amount:'',date:todayIso(),cat:'Other',vid:P.active};sheetReceipt();}
+  else if(a==='fuel'){rc={stage:'pick',pre:'Fuel'};sheetReceipt();}
+  else if(a==='manual'){var pc=(rc&&rc.pre)||'';rc={stage:'confirm',img:null,supplier:'',amount:'',date:todayIso(),cat:pc||'Other',vid:P.active};sheetReceipt();}
   else if(a==='editReceipt'){
     var r=M.receipts.filter(function(x){return x.id===+d.id;})[0];if(!r)return;
     rc={stage:'confirm',editId:r.id,img:photos[r.id]||r.url||null,supplier:r.supplier,amount:r.amount,date:r.date,cat:r.cat,desc:r.desc||'',litres:r.litres||'',invoice:r.invoice||'',pen:r.claim===false&&!(r.cat==='Fuel'),vid:r.vid,keepClaim:r.claim};
     sheetReceipt();
   }
   else if(a==='amt'){$('rcAmt').value=d.v;}
-  else if(a==='pickImg'){pickFor='new';$('fileImg').value='';$('fileImg').click();}
-  else if(a==='pickCam'){pickFor='new';$('fileCam').value='';$('fileCam').click();}
+  else if(a==='pickImg'){preCat=(rc&&rc.pre)||'';pickFor='new';$('fileImg').value='';$('fileImg').click();}
+  else if(a==='pickCam'){preCat=(rc&&rc.pre)||'';pickFor='new';$('fileCam').value='';$('fileCam').click();}
   else if(a==='formCam'||a==='formPick'){syncRc();pickFor=d.id?+d.id:'form';var fi=$(a==='formCam'?'fileCam':'fileImg');fi.value='';fi.click();}
+  else if(a==='rmPhoto'){syncRc();rc.img=null;rc.blob=null;render();}
   else if(a==='addPhoto'){syncRc();pickFor=+d.id;$('fileImg').value='';$('fileImg').click();}
   else if(a==='saveReceipt'){
     syncRc();
     var sup=(rc.supplier||'').trim(),amt=parseFloat(rc.amount),cat=rc.cat,info=CATINFO[cat]||{},desc=(rc.desc||'').trim();
-    if(!sup&&!rc.img)sup=cat;
+    if(!sup)sup=cat;
+    if(rc.kind==='f'&&!(parseFloat(rc.litres)>0)){$('rErr').textContent='Add the litres.';return;}
     if(!sup||!(amt>0)){$('rErr').textContent='Add a supplier and an amount.';return;}
     if(info.need&&!desc){$('rErr').textContent='Add a few words on what it was for.';return;}
     var old=null;if(rc.editId)findReceipt(rc.editId,function(x){old=x;});
     var id=rc.editId||nid(),pen=!!rc.pen;
     var rec2={id:id,date:rc.date||todayIso(),supplier:sup,amount:amt,cat:cat,desc:desc,noreceipt:!!info.noreceipt,claim:(old&&old.claim===false&&!pen&&cat==='Fuel')?false:!pen,vid:rc.vid||P.active,litres:cat==='Fuel'?(parseFloat(rc.litres)||0):0,invoice:cat==='Fuel'?(rc.invoice||'').trim():'',photo:old?old.photo:false,url:old?old.url:''};
     var blob=rc.blob||null;
-    placeEntry('receipts',rec2,rc.editId||null);closeSheet();VIEW.tab='receipts';commit();toast('Receipt saved');
+    placeEntry('receipts',rec2,rc.editId||null);closeSheet();rc=null;VIEW.tab=(cat==='Fuel')?'fuel':'receipts';commit();toast(cat==='Fuel'?'Fuel saved':'Expense saved');
     if(blob)attachPhoto(id,blob);
   }
   else if(a==='delReceipt'){
@@ -1309,6 +1390,7 @@ document.addEventListener('click',function(e){
 });
 document.addEventListener('change',function(e){
   if(e.target.name==='rcCat')catUI(e.target.value);
+  if(e.target.id==='rcCatSel'){syncRc();catUI(e.target.value);}
   if(e.target.id==='vType'){var n=$('vNote');if(n)n.textContent=VEH[e.target.value].note;}
   if(e.target.classList&&e.target.classList.contains('stOn')){P.standing.forEach(function(s){if(s.id===e.target.dataset.sid)s.enabled=e.target.checked;});commit();}
 });
@@ -1318,14 +1400,15 @@ document.addEventListener('input',function(e){
   if(e.target.classList&&e.target.classList.contains('stAmt')){P.standing.forEach(function(s){if(s.id===e.target.dataset.sid)s.amount=Math.max(0,parseFloat(e.target.value)||0);});var g=$('grand');if(g)g.textContent=gbp(calc().exp);saveSoon();}
 });
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='lgPass')act('login',{});});
+var preCat='';
 function onPhoto(e){
   var f=e.target.files&&e.target.files[0];if(!f)return;
   var target=pickFor;
   if(target==='new'){rc={stage:'reading'};sheetReceipt();}
   compress(f).then(function(blob){
     var url=URL.createObjectURL(blob);
-    if(target==='new'){rc={stage:'confirm',blob:blob,img:url,supplier:'',amount:'',date:todayIso(),cat:'Parking',vid:P.active};sheetReceipt();}
-    else if(target==='form'){rc.blob=blob;rc.img=url;sheetReceipt();}
+    if(target==='new'){rc={stage:'confirm',blob:blob,img:url,supplier:'',amount:'',date:todayIso(),cat:preCat||'Parking',vid:P.active};sheetReceipt();}
+    else if(target==='form'){if(!rc)return;rc.blob=blob;rc.img=url;if(rc.editId)sheetReceipt();else render();}
     else{
       photos[target]=url;
       if(rc&&rc.editId===target){rc.img=url;sheetReceipt();}
