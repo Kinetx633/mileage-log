@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mileage Co-Pilot</title>
-<meta name="theme-color" content="#0A4C8C">
+<meta name="theme-color" content="#1450FF">
 <link rel="manifest" href="copilot.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -194,6 +194,26 @@ nav.tabs svg{width:24px;height:24px}
 .flaglist li{margin:4px 0}
 .thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;border:1px solid var(--line)}
 .logo{white-space:nowrap;font-size:19px;min-width:0}.vchip{flex-shrink:0}.vchip b{white-space:nowrap}.vchip .vn{max-width:90px}
+
+/* Brighter trial colours: electric blue and fluorescent green */
+:root{--ground:#EAF0FF;--brand:#1450FF;--brand-soft:#DCE6FF;--mark:#39F26B;--on-mark:#06210F;--good:#0B7A34;--good-bg:#D2FADF;--line:#C5D2F5}
+.top{background:linear-gradient(120deg,#0B2BD9 0%,#1450FF 55%,#2E7BFF 100%);border-bottom:0;color:#fff}
+.top .logo{color:#fff}
+.top .logo i{background:var(--mark);box-shadow:0 0 0 2px #fff,0 0 12px 2px rgba(57,242,107,.7)}
+.top .vchip{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.45);color:#fff}
+.hero{background:linear-gradient(135deg,#0B2BD9 0%,#1450FF 50%,#7B3CFF 130%);box-shadow:0 8px 20px rgba(20,80,255,.3)}
+.hero .rate{background:var(--mark);box-shadow:0 0 14px rgba(57,242,107,.6)}
+.btn{box-shadow:0 3px 10px rgba(20,80,255,.28)}
+.btn.ghost{background:#fff;box-shadow:none}
+.btn.mark{box-shadow:0 3px 14px rgba(57,242,107,.55)}
+nav.tabs{border-top:2px solid var(--brand-soft)}
+nav.tabs button[aria-current="page"]{color:var(--brand)}
+nav.tabs button[aria-current="page"]::before{background:var(--mark);height:5px;box-shadow:0 0 10px rgba(57,242,107,.8)}
+.card{border-color:var(--line);box-shadow:0 2px 8px rgba(20,80,255,.07)}
+.pill{background:var(--brand-soft);color:#0B2BD9}
+.nophoto{display:flex;flex-direction:column;gap:8px;padding:14px;border:2px dashed var(--brand);border-radius:16px;background:#F3F7FF}
+.nophoto b{font-family:var(--disp);font-size:18px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ground:#0A1030;--surface:#141C4A;--brand:#5C8BFF;--on-brand:#050A24;--brand-soft:#1E2A66;--mark:#39F26B;--line:#2B3A85;--good:#5FF08F}.top{background:linear-gradient(120deg,#0B1A8C,#1450FF)}.nophoto{background:#101842}.btn.ghost{background:transparent}.pill{color:#CFE0FF}}
 </style>
 </head>
 <body>
@@ -218,6 +238,7 @@ nav.tabs svg{width:24px;height:24px}
   </div>
 </div>
 <input type="file" id="fileImg" accept="image/*" hidden>
+<input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
 <script>
 'use strict';
 /* ===== Mileage Co-Pilot, trial build =====
@@ -521,8 +542,8 @@ function vTrips(){
   return h;
 }
 function vReceipts(){
-  var h=monthBar()+'<div class="row"><button class="btn mark grow" data-act="scan">Add a receipt</button><button class="btn ghost" data-act="toll">Toll or charge</button></div>'
-    +'<button class="btn ghost block" data-act="manual">Add an expense without a receipt</button>';
+  var h=monthBar()+'<div class="row"><button class="btn mark grow" data-act="scan">Add expense with receipt</button><button class="btn ghost" data-act="toll">Toll or charge</button></div>'
+    +'<button class="btn ghost block" data-act="manual">No receipt? Add it by hand</button>';
   var rs=M.receipts.slice().sort(function(a,b){return a.date<b.date?1:-1;});
   if(!rs.length)h+='<p class="small muted">No receipts yet this month.</p>';
   rs.forEach(function(r){
@@ -705,14 +726,18 @@ function sheetTrip(date,pre,id){
 function sheetReceipt(){
   var h='<h2>'+(rc&&rc.editId?'Edit receipt':rc&&rc.manual?'Add an expense':'Add a receipt')+'</h2>';
   if(!rc||rc.stage==='pick'){
-    h+='<p class="small muted" style="margin:0">Take a photo of the receipt, or choose one from your phone. Then type in the details.</p>'
-      +'<button class="btn mark block" data-act="pickImg">Take or choose a photo</button>'
-      +'<button class="btn ghost block" data-act="manual">No photo, add it by hand</button><button class="btn ghost" data-act="close">Cancel</button>';
+    h+='<p class="small muted" style="margin:0">Photo first, then type in the details. The photo is kept with the expense for your manager.</p>'
+      +'<button class="btn mark block" data-act="pickCam">Take a photo of the receipt</button>'
+      +'<button class="btn block" data-act="pickImg">Choose a photo from my phone</button>'
+      +'<button class="btn ghost block" data-act="manual">No receipt, add it by hand</button><button class="btn ghost" data-act="close">Cancel</button>';
   }else if(rc.stage==='reading'){
     h+='<p class="small" style="margin:0" role="status">Getting your photo ready…</p>';
   }else{
     var pic=rc.img?'<div class="receipt-img"><img src="'+rc.img+'" alt="Your receipt photo"></div>':'';
-    h+=pic+(rc.editId?'<button class="btn ghost sm" data-act="addPhoto" data-id="'+rc.editId+'">'+(rc.img?'Replace photo':'Add photo')+'</button>':'')
+    var eid=rc.editId||'';
+    var photoBlock=rc.img?pic+'<div class="row"><button class="btn ghost sm grow" data-act="formCam" data-id="'+eid+'">Retake photo</button><button class="btn ghost sm grow" data-act="formPick" data-id="'+eid+'">Choose another</button></div>'
+      :'<div class="nophoto"><b>No photo yet</b><span class="small">Add one if you have the receipt. It helps your manager approve it.</span><div class="row"><button class="btn mark sm grow" data-act="formCam" data-id="'+eid+'">Take photo</button><button class="btn sm grow" data-act="formPick" data-id="'+eid+'">Choose photo</button></div></div>';
+    h+=photoBlock
       +'<div class="field"><label for="rcSup">Supplier</label><input id="rcSup" value="'+esc(rc.supplier)+'"></div>'
       +'<div class="row"><div class="field grow"><label for="rcAmt">Amount, £</label><input id="rcAmt" type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(rc.amount)+'"></div>'
       +'<div class="field grow"><label for="rcDate">Date</label><input id="rcDate" type="date" value="'+rc.date+'"></div></div>'
@@ -1183,6 +1208,8 @@ function act(a,d,el){
   }
   else if(a==='amt'){$('rcAmt').value=d.v;}
   else if(a==='pickImg'){pickFor='new';$('fileImg').value='';$('fileImg').click();}
+  else if(a==='pickCam'){pickFor='new';$('fileCam').value='';$('fileCam').click();}
+  else if(a==='formCam'||a==='formPick'){syncRc();pickFor=d.id?+d.id:'form';var fi=$(a==='formCam'?'fileCam':'fileImg');fi.value='';fi.click();}
   else if(a==='addPhoto'){syncRc();pickFor=+d.id;$('fileImg').value='';$('fileImg').click();}
   else if(a==='saveReceipt'){
     syncRc();
@@ -1291,20 +1318,23 @@ document.addEventListener('input',function(e){
   if(e.target.classList&&e.target.classList.contains('stAmt')){P.standing.forEach(function(s){if(s.id===e.target.dataset.sid)s.amount=Math.max(0,parseFloat(e.target.value)||0);});var g=$('grand');if(g)g.textContent=gbp(calc().exp);saveSoon();}
 });
 document.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.id==='lgPass')act('login',{});});
-$('fileImg').addEventListener('change',function(e){
+function onPhoto(e){
   var f=e.target.files&&e.target.files[0];if(!f)return;
   var target=pickFor;
   if(target==='new'){rc={stage:'reading'};sheetReceipt();}
   compress(f).then(function(blob){
     var url=URL.createObjectURL(blob);
     if(target==='new'){rc={stage:'confirm',blob:blob,img:url,supplier:'',amount:'',date:todayIso(),cat:'Parking',vid:P.active};sheetReceipt();}
+    else if(target==='form'){rc.blob=blob;rc.img=url;sheetReceipt();}
     else{
       photos[target]=url;
       if(rc&&rc.editId===target){rc.img=url;sheetReceipt();}
       attachPhoto(target,blob);
     }
   },function(err){toast(err.message);if(target==='new'){rc=null;closeSheet();}});
-});
+}
+$('fileImg').addEventListener('change',onPhoto);
+$('fileCam').addEventListener('change',onPhoto);
 
 /* ---------- start ---------- */
 function boot(){
