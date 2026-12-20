@@ -335,6 +335,7 @@ function fbInit(){
 }
 
 /* ---------- state ---------- */
+var APP_VER='20 Dec 2026, 8.00pm';
 var U=null, P=null, M=null, CACHE={}, SUB=null, VIEW={tab:'month',mode:'',mgrYm:''};
 var LEGACY=null, DIRTY={}, photos={}, rc=null, pickFor=null, saveT=null, nidc=0, TEAM=[];
 
@@ -529,7 +530,7 @@ function vMonth(){
   ck.forEach(function(x){h+=checkHtml(x);});
   h+=vAway();
   h+='<section class="card"><h2>Month-end pack</h2><p class="small muted" style="margin:0 0 10px">Your mileage log, expenses sheet and receipt photos, on your company templates.</p><button class="btn block" data-act="tab" data-t="report">'+(ck.length?'See the pack':'Build the pack')+'</button></section>';
-  h+='<p class="sync" id="syncTxt">Online</p>';
+  h+='<p class="sync" id="syncTxt">Online</p><p class="note" style="text-align:center">Version '+APP_VER+'</p>';
   return h;
 }
 function vAway(){
@@ -862,7 +863,7 @@ function sheetSetup(){
     +'<div class="field"><label for="suFuel">Fuel</label><select id="suFuel">'+fuelOpts(v.fuelType||'Petrol')+'</select></div>'
     +'<div class="field"><label for="suOdo">Odometer reading at the start of this month</label><input id="suOdo" type="number" inputmode="decimal" min="0" placeholder="Optional now, needed for the mileage log"></div>'
     +'<div class="field"><label for="suYtd">Own car only: business miles since 6 April before today</label><input id="suYtd" type="number" inputmode="decimal" min="0" placeholder="Leave blank if you drive a company car"></div>'
-    +'<p class="err" id="suErr" role="alert"></p><button class="btn block" data-act="saveSetup">Start</button>');
+    +'<p class="err" id="suErr" role="alert"></p><button class="btn block" data-act="saveSetup">Start</button><button class="btn ghost block" data-act="signOutNow">Not me? Sign out and finish later</button>');
 }
 function readProfile(pre){
   P.name=$(pre+'Name').value.trim();P.region=+$(pre+'Region').value||1;P.market=$(pre+'Market').value.trim();P.homePostcode=$(pre+'Pc').value.trim().toUpperCase();
@@ -1334,6 +1335,7 @@ function act(a,d,el){
   else if(a==='prevM'||a==='nextM'){flush();gotoMonth(addMonth(M.ym,a==='prevM'?-1:1));$('main').scrollTop=0;}
   else if(a==='settings')sheetSettings();
   else if(a==='saveSettings'){readSettings();closeSheet();commit();}
+  else if(a==='signOutNow'){fbAuth.signOut().then(function(){location.reload();},function(){location.reload();});}
   else if(a==='signOut'){flush().then(function(){return fbAuth.signOut();}).then(function(){location.reload();},function(){location.reload();});}
   else if(a==='saveSetup'){
     var nm=$('suName').value.trim();
