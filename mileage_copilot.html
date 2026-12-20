@@ -335,7 +335,7 @@ function fbInit(){
 }
 
 /* ---------- state ---------- */
-var APP_VER='20 Dec 2026, 8.00pm';
+var APP_VER='20 Dec 2026, 8.30pm';
 var U=null, P=null, M=null, CACHE={}, SUB=null, VIEW={tab:'month',mode:'',mgrYm:''};
 var LEGACY=null, DIRTY={}, photos={}, rc=null, pickFor=null, saveT=null, nidc=0, TEAM=[];
 
@@ -598,8 +598,9 @@ function vTrips(){
   return h;
 }
 function photoBlock(){
-  if(rc.img)return '<div class="receipt-img"><img src="'+rc.img+'" alt="Your receipt photo"></div><div class="row"><button class="btn ghost sm grow" data-act="formCam">Retake photo</button><button class="btn ghost sm grow" data-act="rmPhoto">Remove photo</button></div>';
-  return '<div class="row"><button class="btn mark grow" data-act="formCam">Take photo</button><button class="btn grow" data-act="formPick">Upload image</button></div>';
+  var sm=rc.scanMsg?'<p class="note" id="scanMsg" role="status">'+esc(rc.scanMsg)+'</p>':'';
+  if(rc.img)return '<div class="receipt-img"><img src="'+rc.img+'" alt="Your receipt photo"></div><div class="row"><button class="btn ghost sm grow" data-act="formCam">Retake photo</button><button class="btn ghost sm grow" data-act="rmPhoto">Remove photo</button></div>'+sm;
+  return '<div class="row"><button class="btn mark grow" data-act="formCam">Take photo</button><button class="btn grow" data-act="formPick">Upload image</button></div><p class="note">A photo fills in the details for you to check. Or leave it and type them in yourself.</p>';
 }
 function inlineInit(kind){
   if(rc&&rc.editId)return false;
@@ -820,7 +821,8 @@ function decide(id,status,note){
 /* ---------- render ---------- */
 function render(){
   if(!U||!P||!M)return;
-  if(rc&&rc.kind&&$('rcSup'))syncRc();
+  if(rc&&rc.kind&&$('rcSup')&&!rc.noSync)syncRc();
+  if(rc)rc.noSync=false;
   var m=$('main'),st=m.scrollTop,key=(VIEW.mode||VIEW.tab);
   m.innerHTML=VIEW.mode==='mgr'?vMgr():({month:vMonth,trips:vTrips,receipts:vReceipts,fuel:vFuel,report:vReport,review:vReview})[VIEW.tab]();
   m.scrollTop=(render.last===key)?st:0;render.last=key;
@@ -1021,6 +1023,83 @@ function placeEntry(list,rec,oldId){
   /* remove any old copy from whichever month holds it, then add to the month the date belongs to */
   Object.keys(CACHE).forEach(function(k){var a=CACHE[k][list],n=a.length;CACHE[k][list]=a.filter(function(x){return x.id!==oldId;});if(CACHE[k][list].length!==n)touch(k);});
   var m=monthFor(rec.date);m[list].push(rec);touch(m.ym);
+}
+/* ---------- receipt reading (suggests values, the person always confirms) ---------- */
+var OCR_URL='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js',ocrP=null;
+var BRANDS=[['Shell','Fuel'],['BP','Fuel'],['Esso','Fuel'],['Texaco','Fuel'],['Gulf','Fuel'],['Jet','Fuel'],['Murco','Fuel'],['Applegreen','Fuel'],['Maxol','Fuel'],['Asda Petrol','Fuel'],['Tesco','Meals'],['Sainsbury','Meals'],['Morrisons','Meals'],['Costa','Meals'],['Greggs','Meals'],['Starbucks','Meals'],['McDonald','Meals'],['Pret','Meals'],['Subway','Meals'],['KFC','Meals'],['Burger King','Meals'],['Wetherspoon','Meals'],['NCP','Parking'],['RingGo','Parking'],['APCOA','Parking'],['JustPark','Parking'],['Q-Park','Parking'],['Euro Car Parks','Parking'],['Premier Inn','Accommodation'],['Travelodge','Accommodation'],['Halfords','Office and stationery'],['Screwfix','Office and stationery'],['Toolstation','Office and stationery'],['Royal Mail','Postage and courier'],['Amazon','Office and stationery']];
+function loadOcr(){
+  if(window.Tesseract)return Promise.resolve();
+  if(ocrP)return ocrP;
+  ocrP=new Promise(function(ok,no){var s=document.createElement('script');s.src=OCR_URL;s.onload=function(){ok();};s.onerror=function(){ocrP=null;no(new Error('load'));};document.head.appendChild(s);});
+  return ocrP;
+}
+function ocrNum(s){return parseFloat(String(s).replace(/\s/g,'').replace(',','.'));}
+function parseReceipt(text,kind,todayIsoStr){
+  var out={},lines=String(text||'').split(/\r?\n/).map(function(l){return l.trim();}).filter(Boolean),low=String(text||'').toLowerCase();
+  // amount: prefer lines that say total, otherwise the biggest money-looking number
+  var rx=/(?:£|gbp)?\s*(\d{1,4}[.,]\d{2})(?!\d)/g,best=null,anyMax=null;
+  lines.forEach(function(l){
+    var kw=/(total|amount\s*due|to\s*pay|balance|card\s*(payment|sale)?|sale|paid|fuel\s*(sale|total)?|grand)/i.test(l)&&!/(sub\s*total|vat|change|cash\s*tend)/i.test(l);
+    var m;rx.lastIndex=0;
+    while((m=rx.exec(l))){var v=ocrNum(m[1]);if(!(v>0)||v>5000)continue;if(anyMax===null||v>anyMax)anyMax=v;if(kw&&(best===null||v>best))best=v;}
+  });
+  var amt=best!==null?best:anyMax;if(amt)out.amount=amt;
+  // date, UK order
+  var mons={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,sept:9,oct:10,nov:11,dec:12};
+  var cands=[],m2;
+  var r1=/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2}|\d{4})\b/g;
+  while((m2=r1.exec(low)))cands.push([+m2[3]<100?2000+ +m2[3]:+m2[3],+m2[2],+m2[1]]);
+  var r2=/\b(20\d{2})-(\d{2})-(\d{2})\b/g;
+  while((m2=r2.exec(low)))cands.push([+m2[1],+m2[2],+m2[3]]);
+  var r3=/\b(\d{1,2})\s*(jan|feb|mar|apr|may|jun|jul|aug|sept|sep|oct|nov|dec)[a-z]*\.?,?\s*(20\d{2}|\d{2})\b/g;
+  while((m2=r3.exec(low)))cands.push([+m2[3]<100?2000+ +m2[3]:+m2[3],mons[m2[2]],+m2[1]]);
+  var t=todayIsoStr||new Date().toISOString().slice(0,10),tms=new Date(t+'T12:00:00').getTime();
+  for(var i=0;i<cands.length;i++){
+    var c=cands[i];if(!(c[1]>=1&&c[1]<=12&&c[2]>=1&&c[2]<=31))continue;
+    var iso=c[0]+'-'+('0'+c[1]).slice(-2)+'-'+('0'+c[2]).slice(-2),ms=new Date(iso+'T12:00:00').getTime();
+    if(isNaN(ms)||ms>tms+86400000||ms<tms-400*86400000)continue;
+    out.date=iso;break;
+  }
+  // supplier and category from known names, otherwise the first sensible top line
+  for(var b=0;b<BRANDS.length;b++){
+    var re=new RegExp('(^|[^a-z])'+BRANDS[b][0].toLowerCase().replace(/[-\s]/g,'[-\\s]?')+'([^a-z]|$)');
+    if(re.test(low)){out.supplier=BRANDS[b][0];out.cat=BRANDS[b][1];break;}
+  }
+  if(!out.supplier){
+    for(var k=0;k<Math.min(lines.length,6);k++){
+      var l=lines[k].replace(/[^A-Za-z0-9&' .\-]/g,'').trim(),letters=(l.match(/[A-Za-z]/g)||[]).length;
+      if(l.length>=3&&l.length<=32&&letters>=l.length*0.6&&!/(receipt|vat|tel|www|invoice|thank|welcome|customer|copy|tax)/i.test(l)){out.supplier=l.replace(/\s+/g,' ');break;}
+    }
+  }
+  // fuel: litres and receipt number
+  var lm=/(\d{1,3}[.,]\d{2,3})\s*(?:l\b|ltr|litre|liter)/i.exec(text||'')||/(?:volume|qty|quantity|litres?|liters?)\D{0,12}(\d{1,3}[.,]\d{2,3})/i.exec(text||'');
+  if(lm){var lv=ocrNum(lm[1]);if(lv>=3&&lv<=200)out.litres=lv;}
+  var im=/(?:receipt|trans(?:action)?|inv(?:oice)?|ref)\s*(?:no\.?|number|num|#)?\s*[:#]?\s*([A-Z0-9][A-Z0-9\-]{3,})/i.exec(text||'');
+  if(im&&/\d/.test(im[1]))out.invoice=im[1];
+  return out;
+}
+function startScan(blob){
+  var tok=rc;if(!tok||tok.editId||!blob)return;
+  tok.scanning=true;tok.scanMsg='Reading your receipt…';render();
+  var done=function(msg){if(rc!==tok)return;tok.scanning=false;tok.scanMsg=msg;render();};
+  loadOcr().then(function(){
+    return window.Tesseract.recognize(blob,'eng',{logger:function(m){if(rc===tok&&m.status==='recognizing text'&&m.progress){var el=$('scanMsg');if(el)el.textContent='Reading your receipt… '+Math.round(m.progress*100)+'%';}}});
+  }).then(function(res){
+    if(rc!==tok)return;
+    syncRc();
+    var p=parseReceipt(res.data&&res.data.text,tok.kind,todayIso()),got=[];
+    if(p.amount&&!(parseFloat(tok.amount)>0)){tok.amount=String(p.amount);got.push('total');}
+    if(p.date&&tok.date===todayIso()){tok.date=p.date;got.push('date');}
+    if(p.supplier&&!(tok.supplier||'').trim()){tok.supplier=p.supplier;got.push('supplier');}
+    if(tok.kind==='x'&&p.cat&&p.cat!=='Fuel'&&tok.cat==='Parking'){tok.cat=p.cat;got.push('category');}
+    if(tok.kind==='f'){
+      if(p.litres&&!(parseFloat(tok.litres)>0)){tok.litres=String(p.litres);got.push('litres');}
+      if(p.invoice&&!(tok.invoice||'').trim()){tok.invoice=p.invoice;got.push('receipt number');}
+    }
+    var warn=(tok.kind==='x'&&p.cat==='Fuel')?' This looks like fuel. Use the Fuel tab instead.':'';
+    tok.noSync=true;
+    done(got.length?'I filled in the '+got.join(', ')+'. Check them against the photo before you save.'+warn:'I could not read this one. Type the details in yourself.'+warn);
+  }).catch(function(){done('Could not read the receipt. Check your signal, or type the details in yourself.');});
 }
 
 /* ---------- exports ---------- */
@@ -1382,7 +1461,7 @@ function act(a,d,el){
   else if(a==='pickImg'){preCat=(rc&&rc.pre)||'';pickFor='new';$('fileImg').value='';$('fileImg').click();}
   else if(a==='pickCam'){preCat=(rc&&rc.pre)||'';pickFor='new';$('fileCam').value='';$('fileCam').click();}
   else if(a==='formCam'||a==='formPick'){syncRc();pickFor=d.id?+d.id:'form';var fi=$(a==='formCam'?'fileCam':'fileImg');fi.value='';fi.click();}
-  else if(a==='rmPhoto'){syncRc();rc.img=null;rc.blob=null;render();}
+  else if(a==='rmPhoto'){syncRc();rc.img=null;rc.blob=null;rc.scanMsg='';render();}
   else if(a==='addPhoto'){syncRc();pickFor=+d.id;$('fileImg').value='';$('fileImg').click();}
   else if(a==='saveReceipt'){
     syncRc();
@@ -1506,7 +1585,7 @@ function onPhoto(e){
   compress(f).then(function(blob){
     var url=URL.createObjectURL(blob);
     if(target==='new'){rc={stage:'confirm',blob:blob,img:url,supplier:'',amount:'',date:todayIso(),cat:preCat||'Parking',vid:P.active};sheetReceipt();}
-    else if(target==='form'){if(!rc)return;rc.blob=blob;rc.img=url;if(rc.editId)sheetReceipt();else render();}
+    else if(target==='form'){if(!rc)return;rc.blob=blob;rc.img=url;rc.scanMsg='';if(rc.editId)sheetReceipt();else{render();startScan(blob);}}
     else{
       photos[target]=url;
       if(rc&&rc.editId===target){rc.img=url;sheetReceipt();}
