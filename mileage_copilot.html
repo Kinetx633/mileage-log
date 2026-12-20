@@ -231,6 +231,37 @@ nav.tabs{grid-template-columns:repeat(5,1fr)}
 .tile:active{background:var(--brand-soft)}
 .tile:nth-child(2) svg{color:#0B7A34}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tile{background:var(--surface)}}
+
+/* Desktop layout and tables */
+.desk,.desk-only{display:none}
+nav.tabs button.desk{display:none}
+nav.tabs.mgrhide{display:none}
+.dt-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+.dt{width:100%;border-collapse:collapse;font-size:14px;background:#fff}
+.dt th{text-align:left;background:var(--brand);color:#fff;padding:9px 10px;font-size:13px;white-space:nowrap}
+.dt td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.dt tr.bad td{background:#FFE3E0}
+.dt tr.mute td{color:var(--muted);background:#F3F6FF}
+.dt tr.away td{background:var(--warn-bg)}
+.dt .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dt tfoot td{font-weight:700;border-top:2px solid var(--brand);background:var(--brand-soft)}
+.ok-t{color:var(--good);font-weight:700}.bad-t{color:var(--bad);font-weight:700}
+.dt a{color:var(--brand)}
+@media (min-width:900px){
+  #app{max-width:none;height:100%;margin:0;border:0;border-radius:0;display:grid;grid-template-columns:240px 1fr;grid-template-rows:auto minmax(0,1fr)}
+  .top{grid-column:1/3;grid-row:1}
+  nav.tabs,nav.tabs.mgrhide{grid-column:1;grid-row:2;display:flex;flex-direction:column;border-top:0;border-right:2px solid var(--brand-soft);padding:14px 10px;gap:4px;overflow-y:auto;background:#fff}
+  nav.tabs button,nav.tabs button.desk{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:12px;min-height:50px;padding:0 14px;font-size:15.5px;border-radius:12px;text-align:left}
+  nav.tabs button[aria-current="page"]{background:var(--brand-soft)}
+  nav.tabs button[aria-current="page"]::before{left:0;right:auto;top:10px;bottom:10px;width:5px;height:auto;border-radius:0 4px 4px 0;box-shadow:none}
+  nav.tabs .badge{position:static;margin-left:auto}
+  main{grid-column:2;grid-row:2;padding:24px 32px}
+  main>*{width:100%;max-width:1180px;margin-left:auto;margin-right:auto}
+  .tiles{grid-template-columns:repeat(4,1fr)}
+  .desk{display:block}.mob{display:none}
+  .sheet .panel{left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);width:min(580px,92%);border-radius:22px;max-height:90%}
+  .sumrow{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+}
 </style>
 </head>
 <body>
@@ -328,7 +359,7 @@ function tyOf(iso){var y=+iso.slice(0,4);return iso>=y+'-04-06'?y:y-1;}
 function carRates(ty){return RATES[ty]||RATES[2026];}
 function rangeLabel(a,b){return a===b?dlabel(a):dlabel(a)+' to '+dlabel(b);}
 function ico(n){
-  var p={month:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',trips:'<circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h5"/>',receipts:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',fuel:'<path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M4 21h12M8 8h4M15 9h2.5a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 0 3 0V9l-3-3"/>',report:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 13h5M10 17h5"/>'}[n];
+  var p={month:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',trips:'<circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8 18h6a3 3 0 0 0 0-6h-4a3 3 0 0 1 0-6h5"/>',receipts:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',fuel:'<path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16"/><path d="M4 21h12M8 8h4M15 9h2.5a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 0 3 0V9l-3-3"/>',review:'<path d="M4 6h2M4 12h2M4 18h2M9 6h11M9 12h11M9 18h11"/>',mgr:'<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5a3 3 0 0 1 0 6M18 20a6 6 0 0 0-3-5"/>',report:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 13h5M10 17h5"/>'}[n];
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
 }
 function toast(msg){var t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(function(){t.classList.remove('on');},3200);}
@@ -628,6 +659,51 @@ function vFuel(){
   h+='<div class="eyebrow">This month'+(fs.length?': '+gbp(tot)+', '+Math.round(lit*10)/10+' litres':'')+'</div>';
   return h+recList(fs,'No fuel yet this month.');
 }
+function ptd(r){
+  if(r.noreceipt)return '<span class="muted">Not needed</span>';
+  if(r.url)return '<a href="'+esc(r.url)+'" target="_blank" rel="noopener" class="ok-t">View photo</a>';
+  return r.photo?'<span class="ok-t">Yes</span>':'<span class="bad-t">No photo</span>';
+}
+function vReview(){
+  var c=calc(),ck=checks(),h=monthBar()+subBanner(),nd=daysIn(M.ym),td=todayIso();
+  var fz=M.receipts.filter(function(r){return r.cat==='Fuel';}),ft=0,fl=0;fz.forEach(function(r){ft+=r.amount;fl+=(r.litres||0);});
+  h+='<div class="sumrow"><div><b class="num">'+mi(c.biz)+'</b><span>business miles</span></div><div><b class="num">'+mi(c.per)+'</b><span>personal miles</span></div><div><b class="num">'+gbp(c.exp)+'</b><span>expenses</span></div><div><b class="num">'+gbp(ft)+'</b><span>fuel, '+Math.round(fl*10)/10+' litres</span></div><div><b class="num '+(ck.length?'bad-t':'ok-t')+'">'+ck.length+'</b><span>to check</span></div></div>';
+  h+='<div class="row wrap"><button class="btn grow" data-act="pack">Download month pack (zip)</button><button class="btn ghost grow" data-act="xlsMileage">Mileage log (Excel)</button><button class="btn ghost grow" data-act="xlsExpense">Expenses sheet (Excel)</button>'
+    +((!ck.length&&!(SUB&&SUB.status==='approved'))?'<button class="btn mark grow" data-act="submit">'+(SUB?'Submit again':'Submit for approval')+'</button>':'')+'</div>';
+  if(ck.length){h+='<section class="card"><h2>'+ck.length+' to check before you submit</h2>';ck.forEach(function(x){h+=checkHtml(x);});h+='</section>';}
+  else h+='<div class="ok">All clear. Nothing missing, nothing doubled up.</div>';
+  // mileage
+  var rows='',bz=0,pr=0;
+  for(var d=1;d<=nd;d++){
+    var iso=M.ym+'-'+pad(d),info=dayInfo(iso),ts=M.trips.filter(function(t){return t.date===iso;}).sort(function(a,b){return a.id-b.id;}),dl=dlabel(iso);
+    if(ts.length){
+      ts.forEach(function(t,i){
+        if(t.kind==='b')bz+=t.miles;else pr+=t.miles;
+        rows+='<tr><td>'+(i?'':'<b>'+dl+'</b>')+'</td><td>'+esc(t.from)+' → '+esc(t.to)+(t.visited?'<br><span class="small muted">Postcode '+esc(t.visited)+'</span>':'')+'</td><td>'+esc(t.purpose||'')+'</td><td class="n">'+(t.kind==='b'?mi(t.miles):'')+'</td><td class="n">'+(t.kind==='b'?'':mi(t.miles))+'</td><td>'+esc(vehById(t.vid).name)+'</td><td><button class="btn ghost sm" data-act="editTrip" data-id="'+t.id+'">Edit</button></td></tr>';
+      });
+    }else if(info.t==='x')rows+='<tr class="mute"><td>'+dl+'</td><td colspan="6">Not a working day</td></tr>';
+    else if(info.t==='away'||info.t==='office')rows+='<tr class="away"><td>'+dl+'</td><td colspan="6">'+(info.type||info.l)+'</td></tr>';
+    else if(iso<td&&iso>=(P.since||'0000'))rows+='<tr class="bad"><td><b>'+dl+'</b></td><td colspan="5"><b class="bad-t">No trips logged</b></td><td><button class="btn sm" data-act="addTrip" data-d="'+iso+'">Add trip</button></td></tr>';
+    else rows+='<tr class="mute"><td>'+dl+'</td><td colspan="6"></td></tr>';
+  }
+  h+='<section class="card"><h2>Mileage log, '+mlabel(M.ym)+'</h2><div class="dt-wrap"><table class="dt"><thead><tr><th>Date</th><th>Journey</th><th>Reason</th><th class="n">Business</th><th class="n">Personal</th><th>Vehicle</th><th></th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td colspan="3">Month total</td><td class="n">'+mi(bz)+'</td><td class="n">'+mi(pr)+'</td><td colspan="2"></td></tr></tfoot></table></div></section>';
+  // expenses
+  var xs=M.receipts.filter(function(r){return r.cat!=='Fuel';}).sort(function(a,b){return a.date<b.date?-1:1;}),xr='';
+  xs.forEach(function(r){
+    xr+='<tr class="'+((!r.photo&&!r.noreceipt&&r.claim!==false)?'bad':'')+'"><td>'+dlabel(r.date)+'</td><td>'+esc(r.cat)+'</td><td>'+esc(r.supplier)+(r.desc?'<br><span class="small muted">'+esc(r.desc)+'</span>':'')+'</td><td class="n">'+gbp(r.amount)+'</td><td>'+ptd(r)+'</td><td>'+(r.claim===false?'<span class="pill">Not claimed</span>':'')+'</td><td><button class="btn ghost sm" data-act="editReceipt" data-id="'+r.id+'">Edit</button></td></tr>';
+  });
+  P.standing.forEach(function(s){if(s.enabled&&Number(s.amount)>0)xr+='<tr class="mute"><td>Monthly</td><td>Regular</td><td>'+esc(s.label)+'</td><td class="n">'+gbp(Number(s.amount))+'</td><td></td><td></td><td></td></tr>';});
+  if(!xr)xr='<tr class="mute"><td colspan="7">No expenses this month.</td></tr>';
+  h+='<section class="card"><h2>Expenses</h2><div class="dt-wrap"><table class="dt"><thead><tr><th>Date</th><th>Category</th><th>Supplier and details</th><th class="n">Amount</th><th>Receipt photo</th><th>Status</th><th></th></tr></thead><tbody>'+xr+'</tbody><tfoot><tr><td colspan="3">Total on the expenses sheet</td><td class="n">'+gbp(c.exp)+'</td><td colspan="3"></td></tr></tfoot></table></div></section>';
+  // fuel
+  var fr='';
+  fz.slice().sort(function(a,b){return a.date<b.date?-1:1;}).forEach(function(r){
+    fr+='<tr class="'+((!r.photo&&r.claim!==false)||!(r.litres>0)?'bad':'')+'"><td>'+dlabel(r.date)+'</td><td>'+esc(r.invoice||'')+'</td><td class="n">'+(r.litres>0?r.litres:'<b class="bad-t">missing</b>')+'</td><td class="n">'+gbp(r.amount)+'</td><td>'+esc(r.supplier)+'</td><td>'+(isFuelOnSheet(r)?esc(vehById(r.vid).name):'<span class="pill warn">Own car: in mileage rate</span>')+'</td><td>'+ptd(r)+'</td><td><button class="btn ghost sm" data-act="editReceipt" data-id="'+r.id+'">Edit</button></td></tr>';
+  });
+  if(!fr)fr='<tr class="mute"><td colspan="8">No fuel this month.</td></tr>';
+  h+='<section class="card"><h2>Fuel</h2><div class="dt-wrap"><table class="dt"><thead><tr><th>Date</th><th>Receipt no.</th><th class="n">Litres</th><th class="n">Total</th><th>Station</th><th>Vehicle</th><th>Receipt photo</th><th></th></tr></thead><tbody>'+fr+'</tbody><tfoot><tr><td colspan="2">Month total</td><td class="n">'+Math.round(fl*10)/10+'</td><td class="n">'+gbp(ft)+'</td><td colspan="4"></td></tr></tfoot></table></div></section>';
+  return h;
+}
 function vReport(){
   var c=calc(),ck=checks(),h=monthBar()+subBanner(),nd=daysIn(M.ym);
   h+='<section class="card"><h2>Mileage log, '+mlabel(M.ym)+'</h2><p class="small muted" style="margin:0 0 10px">Non-working days are shaded and left blank. Yellow days are holiday, sickness, training, bank holiday or office. Dashed days need your attention.</p><div class="cal">';
@@ -700,10 +776,21 @@ function vMgr(){
   if(clean.length)h+='<button class="btn mark block" data-act="approveClean">Approve the '+clean.length+' clean claim'+(clean.length>1?'s':'')+'</button>';
   else if(!pend.length)h+='<div class="ok">Nothing waiting for you.</div>';
   var rank={submitted:0,returned:2,approved:3};
-  all.slice().sort(function(a,b){var ra=rank[a.status]+(a.status==='submitted'&&!(a.flags||[]).length?0.5:0),rb=rank[b.status]+(b.status==='submitted'&&!(b.flags||[]).length?0.5:0);return ra-rb;}).forEach(function(m){
+  var sorted=all.slice().sort(function(a,b){var ra=rank[a.status]+(a.status==='submitted'&&!(a.flags||[]).length?0.5:0),rb=rank[b.status]+(b.status==='submitted'&&!(b.flags||[]).length?0.5:0);return ra-rb;});
+  h+='<div class="mob">';
+  sorted.forEach(function(m){
     h+='<button class="item tap" data-act="member" data-id="'+esc(m.id)+'"><div class="l1"><b>'+esc(m.name||m.email)+'</b><span class="amt">'+gbp(m.claim+m.exp)+'</span></div>'
       +'<div class="row wrap"><span class="small muted grow">Region '+esc(m.region)+' · '+mi(m.biz)+' business miles</span>'+((m.flags||[]).length?'<span class="pill warn">'+m.flags.length+' flag'+(m.flags.length>1?'s':'')+'</span>':'')+stPill(m)+'</div></button>';
   });
+  h+='</div>';
+  if(all.length){
+    h+='<div class="desk"><div class="row" style="justify-content:flex-end"><button class="btn ghost sm" data-act="mgrCsv">Download team summary (CSV)</button></div><div class="dt-wrap"><table class="dt"><thead><tr><th>Name</th><th>Region</th><th>Status</th><th class="n">Business miles</th><th class="n">Personal miles</th><th class="n">Mileage £</th><th class="n">Expenses £</th><th class="n">Total £</th><th>Flags</th><th></th></tr></thead><tbody>';
+    var tm=0,te=0,tc=0,tb=0;
+    sorted.forEach(function(m){tb+=m.biz;tc+=m.claim;te+=m.exp;tm+=m.claim+m.exp;
+      h+='<tr class="'+((m.flags||[]).length?'bad':'')+'"><td><b>'+esc(m.name||m.email)+'</b></td><td>'+esc(m.region)+'</td><td>'+stPill(m)+'</td><td class="n">'+mi(m.biz)+'</td><td class="n">'+mi(m.per)+'</td><td class="n">'+gbp(m.claim)+'</td><td class="n">'+gbp(m.exp)+'</td><td class="n"><b>'+gbp(m.claim+m.exp)+'</b></td>'
+        +'<td>'+((m.flags||[]).length?m.flags.map(function(f){return esc(f);}).join('<br>'):'<span class="ok-t">None</span>')+'</td><td><button class="btn ghost sm" data-act="member" data-id="'+esc(m.id)+'">Open</button></td></tr>';});
+    h+='</tbody><tfoot><tr><td colspan="3">Team total</td><td class="n">'+mi(tb)+'</td><td></td><td class="n">'+gbp(tc)+'</td><td class="n">'+gbp(te)+'</td><td class="n">'+gbp(tm)+'</td><td colspan="2"></td></tr></tfoot></table></div></div>';
+  }
   if(!all.length)h+='<p class="small muted">Nobody has submitted for this month yet.</p>';
   return h;
 }
@@ -734,12 +821,16 @@ function render(){
   if(!U||!P||!M)return;
   if(rc&&rc.kind&&$('rcSup'))syncRc();
   var m=$('main'),st=m.scrollTop,key=(VIEW.mode||VIEW.tab);
-  m.innerHTML=VIEW.mode==='mgr'?vMgr():({month:vMonth,trips:vTrips,receipts:vReceipts,fuel:vFuel,report:vReport})[VIEW.tab]();
+  m.innerHTML=VIEW.mode==='mgr'?vMgr():({month:vMonth,trips:vTrips,receipts:vReceipts,fuel:vFuel,report:vReport,review:vReview})[VIEW.tab]();
   m.scrollTop=(render.last===key)?st:0;render.last=key;
   if($('rcCatSel'))catUI($('rcCatSel').value);
-  var n=checks().length,T=[['month','Home'],['trips','Trips'],['receipts','Expenses'],['fuel','Fuel'],['report','Report']],t='';
-  T.forEach(function(x){t+='<button data-act="tab" data-t="'+x[0]+'"'+(VIEW.tab===x[0]?' aria-current="page"':'')+'>'+ico(x[0])+x[1]+(x[0]==='month'&&n?'<span class="badge" aria-label="'+n+' to check">'+n+'</span>':'')+'</button>';});
-  $('tabs').innerHTML=VIEW.mode==='mgr'?'':t;$('tabs').style.display=VIEW.mode==='mgr'?'none':'';
+  var n=checks().length,T=[['month','Home'],['trips','Trips'],['receipts','Expenses'],['fuel','Fuel'],['report','Report'],['review','Month-end review','desk']],t='';
+  if(isManager())T.push(['mgr','Manager','desk']);
+  T.forEach(function(x){
+    var isM=x[0]==='mgr',cur=isM?VIEW.mode==='mgr':(VIEW.mode!=='mgr'&&VIEW.tab===x[0]);
+    t+='<button'+(x[2]?' class="'+x[2]+'"':'')+' data-act="'+(isM?'mgr':'tab')+'" data-t="'+x[0]+'"'+(cur?' aria-current="page"':'')+'>'+ico(x[0])+x[1]+(x[0]==='month'&&n?'<span class="badge" aria-label="'+n+' to check">'+n+'</span>':'')+'</button>';
+  });
+  $('tabs').innerHTML=t;$('tabs').classList.toggle('mgrhide',VIEW.mode==='mgr');
   var av=actV(),c=calc();
   if(VIEW.mode==='mgr'){$('vchip').innerHTML='<span class="vn">Manager</span>';}
   else $('vchip').innerHTML='<span class="vn">'+esc(av.name)+'</span> <b>'+(c.rate>0?Math.round(c.rate*100)+'p':'no rate')+'</b>';
@@ -1346,6 +1437,11 @@ function act(a,d,el){
   else if(a==='xlsExpense')exportOne('e');
   else if(a==='submit')doSubmit();
   else if(a==='mgr'){VIEW.mode='mgr';VIEW.mgrYm=M.ym;mgrLoad();render();$('main').scrollTop=0;}
+  else if(a==='mgrCsv'){
+    var q=function(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+    var rows=[['Name','Email','Region','Month','Status','Business miles','Personal miles','Mileage GBP','Expenses GBP','Total GBP','Flags']].concat((MGR.list||[]).map(function(m){return [m.name,m.email,m.region,m.ym,m.status,m.biz,m.per,m.claim,m.exp,r2(m.claim+m.exp),(m.flags||[]).join(' | ')];}));
+    saveBlob(new Blob([rows.map(function(r){return r.map(q).join(',');}).join('\n')],{type:'text/csv'}),'team_summary_'+VIEW.mgrYm+'.csv');
+  }
   else if(a==='mgrx'){VIEW.mode='';VIEW.tab='report';render();$('main').scrollTop=0;}
   else if(a==='mprev'||a==='mnext'){VIEW.mgrYm=addMonth(VIEW.mgrYm,a==='mprev'?-1:1);mgrLoad();render();}
   else if(a==='member')sheetMember(d.id);
