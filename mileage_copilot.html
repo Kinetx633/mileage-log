@@ -262,6 +262,9 @@ nav.tabs.mgrhide{display:none}
   .sheet .panel{left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);width:min(580px,92%);border-radius:22px;max-height:90%}
   .sumrow{display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
 }
+
+button.c{background:#fff;font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}
+button.c:active{filter:brightness(.95)}
 </style>
 </head>
 <body>
@@ -335,7 +338,7 @@ function fbInit(){
 }
 
 /* ---------- state ---------- */
-var APP_VER='20 Dec 2026, 8.30pm';
+var APP_VER='20 Dec 2026, 9.00pm';
 var U=null, P=null, M=null, CACHE={}, SUB=null, VIEW={tab:'month',mode:'',mgrYm:''};
 var LEGACY=null, DIRTY={}, photos={}, rc=null, pickFor=null, saveT=null, nidc=0, TEAM=[];
 
@@ -533,6 +536,19 @@ function vMonth(){
   h+='<p class="sync" id="syncTxt">Online</p><p class="note" style="text-align:center">Version '+APP_VER+'</p>';
   return h;
 }
+function sheetDay(iso){
+  var info=dayInfo(iso),ts=M.trips.filter(function(t){return t.date===iso;}).sort(function(a,b){return a.id-b.id;}),gap=gapDays().indexOf(iso)>-1;
+  var h='<h2>'+dlabel(iso)+'</h2>';
+  if(info.t==='x')h+='<p class="small muted" style="margin:0">Not a working day for you.</p>';
+  else if(info.t==='away'||info.t==='office')h+='<p class="small" style="margin:0"><b>'+esc(info.type||info.l)+'</b> is booked for this day.</p>';
+  else if(gap)h+='<div class="check" style="margin:0"><p><strong>No trips logged.</strong> Were you away, or did you forget a trip?</p></div>';
+  if(ts.length){
+    h+='<div class="lab">Trips on this day</div>';
+    ts.forEach(function(t){h+='<div class="item"><div class="l1"><b>'+esc(t.from)+' → '+esc(t.to)+'</b><span class="amt">'+mi(t.miles)+'</span></div><div class="row wrap"><span class="small muted grow">'+(t.kind==='b'?'Business':'Personal')+' · '+esc(t.purpose||'')+'</span><button class="btn ghost sm" data-act="editTrip" data-id="'+t.id+'">Edit</button></div></div>';});
+  }
+  h+='<div class="row"><button class="btn grow" data-act="addTrip" data-d="'+iso+'">Add a trip</button><button class="btn ghost grow" data-act="absence" data-d="'+iso+'">Plan time away</button></div><button class="btn ghost block" data-act="close">Close</button>';
+  openSheet(h);
+}
 function vAway(){
   var list=P.absences.slice().sort(function(a,b){return a.from<b.from?-1:1;});
   var h='<section class="card"><h2>Time away</h2><p class="small muted" style="margin:0 0 10px">Book holiday, sickness or training once. Every day in the range is covered, so nothing gets flagged.</p>';
@@ -708,7 +724,7 @@ function vReview(){
 }
 function vReport(){
   var c=calc(),ck=checks(),h=monthBar()+subBanner(),nd=daysIn(M.ym);
-  h+='<section class="card"><h2>Mileage log, '+mlabel(M.ym)+'</h2><p class="small muted" style="margin:0 0 10px">Non-working days are shaded and left blank. Yellow days are holiday, sickness, training, bank holiday or office. Dashed days need your attention.</p><div class="cal">';
+  h+='<section class="card"><h2>Mileage log, '+mlabel(M.ym)+'</h2><p class="small muted" style="margin:0 0 10px">Non-working days are shaded and left blank. Yellow days are holiday, sickness, training, bank holiday or office. Dashed days need your attention. Tap any day to add or change what is on it.</p><div class="cal">';
   DOW.forEach(function(d){h+='<div class="h">'+d+'</div>';});
   var first=(new Date(M.ym+'-01T12:00:00').getDay()+6)%7;
   for(var i=0;i<first;i++)h+='<div class="c nil"></div>';
@@ -720,7 +736,7 @@ function vReport(){
     else if(c.byDay[iso])body='<span class="num"><b>'+mi(c.byDay[iso])+'</b></span>';
     else if(fut)cls+=' fut';
     else if(gaps.indexOf(iso)>-1){cls+=' gap';body='<span>none</span>';}
-    h+='<div class="'+cls+'"><b>'+d+'</b>'+body+'</div>';
+    h+='<button class="'+cls+'" data-act="day" data-d="'+iso+'" aria-label="'+dlabel(iso)+', open this day"><b>'+d+'</b>'+body+'</button>';
   }
   var oe=odoStartEff();
   h+='</div><div class="lines" style="margin-top:10px"><div class="ln"><span>Business miles</span><b class="num">'+mi(c.biz)+'</b></div><div class="ln"><span>Personal miles</span><b class="num">'+mi(c.per)+'</b></div>'
@@ -1425,6 +1441,7 @@ function act(a,d,el){
     var yt=parseFloat($('suYtd').value);if(yt>0)P.ytdOpen[tyOf(todayIso())]=yt;
     P.since=todayIso().slice(0,7)+'-01';P.setup=true;sheetLocked=false;closeSheet();commit();toast('Welcome, '+nm.split(' ')[0]);
   }
+  else if(a==='day')sheetDay(d.d);
   else if(a==='absence')sheetAbsence(d.d);
   else if(a==='saveAbs'){
     var af=$('aFrom').value,at=$('aTo').value;
